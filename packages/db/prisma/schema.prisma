@@ -68,6 +68,15 @@ model User {
   deletedTransactions Transaction[] @relation("TransactionDeleter")
   createdBudgets Budget[]
   idempotencyKeys IdempotencyKey[]
+  goalsCreated Goal[] @relation("GoalCreator")
+  goalContributions GoalContribution[] @relation("GoalContributionActor")
+  goalReversals GoalContribution[] @relation("GoalContributionReverser")
+  debtsCreated Debt[] @relation("DebtCreator")
+  debtRepayments DebtRepayment[] @relation("DebtRepaymentActor")
+  debtReversals DebtRepayment[] @relation("DebtRepaymentReverser")
+  billsCreated Bill[] @relation("BillCreator")
+  billPayments BillPayment[] @relation("BillPaymentActor")
+  billReversals BillPayment[] @relation("BillPaymentReverser")
 
   @@map("users")
 }
@@ -89,6 +98,12 @@ model Household {
   transactions Transaction[]
   budgets      Budget[]
   idempotencyKeys IdempotencyKey[]
+  goals Goal[]
+  goalContributions GoalContribution[]
+  debts Debt[]
+  debtRepayments DebtRepayment[]
+  bills Bill[]
+  billPayments BillPayment[]
 
   @@map("households")
 }
@@ -277,6 +292,7 @@ model Category {
   household Household @relation(fields: [householdId], references: [id])
   transactions Transaction[]
   budgets Budget[]
+  bills Bill[]
   @@unique([householdId, type, nameKey])
   @@unique([householdId, id, type])
   @@map("categories")
@@ -304,6 +320,9 @@ model Transaction {
   createdBy User @relation("TransactionCreator", fields: [createdByUserId], references: [id])
   updatedBy User? @relation("TransactionUpdater", fields: [updatedByUserId], references: [id])
   deletedBy User? @relation("TransactionDeleter", fields: [deletedByUserId], references: [id])
+  debtRepayment DebtRepayment?
+  billPayment BillPayment?
+  @@unique([householdId, id])
   // Non-deleted partial indexes are maintained in the SQL migration.
   @@map("transactions")
 }
@@ -341,4 +360,131 @@ model IdempotencyKey {
   @@unique([householdId, userId, operation, key])
   @@index([expiresAt])
   @@map("idempotency_keys")
+}
+
+model Goal {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  householdId String @map("household_id") @db.Uuid
+  createdByUserId String @map("created_by_user_id") @db.Uuid
+  name String
+  target Decimal @db.Decimal(14,2)
+  targetDate DateTime? @map("target_date") @db.Date
+  openingSaved Decimal @map("opening_saved") @db.Decimal(14,2)
+  saved Decimal @db.Decimal(14,2)
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  household Household @relation(fields:[householdId],references:[id])
+  createdBy User @relation("GoalCreator",fields:[createdByUserId],references:[id])
+  contributions GoalContribution[]
+  @@unique([householdId,id])
+  @@index([householdId,archivedAt])
+  @@map("goals")
+}
+
+model GoalContribution {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  householdId String @map("household_id") @db.Uuid
+  goalId String @map("goal_id") @db.Uuid
+  actorUserId String @map("actor_user_id") @db.Uuid
+  amount Decimal @db.Decimal(14,2)
+  date DateTime @db.Date
+  reversedAt DateTime? @map("reversed_at") @db.Timestamptz(6)
+  reversedByUserId String? @map("reversed_by_user_id") @db.Uuid
+  reversalReason String? @map("reversal_reason")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  household Household @relation(fields:[householdId],references:[id])
+  goal Goal @relation(fields:[householdId,goalId],references:[householdId,id])
+  actor User @relation("GoalContributionActor",fields:[actorUserId],references:[id])
+  reversedBy User? @relation("GoalContributionReverser",fields:[reversedByUserId],references:[id])
+  @@index([householdId,goalId,createdAt(sort: Desc)])
+  @@map("goal_contributions")
+}
+
+model Debt {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  householdId String @map("household_id") @db.Uuid
+  createdByUserId String @map("created_by_user_id") @db.Uuid
+  name String
+  original Decimal @db.Decimal(14,2)
+  openingBalance Decimal @map("opening_balance") @db.Decimal(14,2)
+  balance Decimal @db.Decimal(14,2)
+  monthlyPayment Decimal @map("monthly_payment") @db.Decimal(14,2)
+  dueDate DateTime @map("due_date") @db.Date
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  household Household @relation(fields:[householdId],references:[id])
+  createdBy User @relation("DebtCreator",fields:[createdByUserId],references:[id])
+  repayments DebtRepayment[]
+  @@unique([householdId,id])
+  @@index([householdId,archivedAt])
+  @@map("debts")
+}
+
+model DebtRepayment {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  householdId String @map("household_id") @db.Uuid
+  debtId String @map("debt_id") @db.Uuid
+  actorUserId String @map("actor_user_id") @db.Uuid
+  amount Decimal @db.Decimal(14,2)
+  date DateTime @db.Date
+  method String
+  transactionId String @unique @map("transaction_id") @db.Uuid
+  reversedAt DateTime? @map("reversed_at") @db.Timestamptz(6)
+  reversedByUserId String? @map("reversed_by_user_id") @db.Uuid
+  reversalReason String? @map("reversal_reason")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  household Household @relation(fields:[householdId],references:[id])
+  debt Debt @relation(fields:[householdId,debtId],references:[householdId,id])
+  transaction Transaction @relation(fields:[householdId,transactionId],references:[householdId,id])
+  actor User @relation("DebtRepaymentActor",fields:[actorUserId],references:[id])
+  reversedBy User? @relation("DebtRepaymentReverser",fields:[reversedByUserId],references:[id])
+  @@index([householdId,debtId,createdAt(sort: Desc)])
+  @@unique([householdId,transactionId])
+  @@map("debt_repayments")
+}
+
+model Bill {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  householdId String @map("household_id") @db.Uuid
+  createdByUserId String @map("created_by_user_id") @db.Uuid
+  name String
+  categoryId String @map("category_id") @db.Uuid
+  categoryType CategoryType @default(expense) @map("category_type")
+  amount Decimal @db.Decimal(14,2)
+  dueDate DateTime @map("due_date") @db.Date
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  household Household @relation(fields:[householdId],references:[id])
+  createdBy User @relation("BillCreator",fields:[createdByUserId],references:[id])
+  category Category @relation(fields:[householdId,categoryId,categoryType],references:[householdId,id,type])
+  payments BillPayment[]
+  @@unique([householdId,id])
+  @@index([householdId,dueDate,archivedAt])
+  @@map("bills")
+}
+
+model BillPayment {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  householdId String @map("household_id") @db.Uuid
+  billId String @map("bill_id") @db.Uuid
+  actorUserId String @map("actor_user_id") @db.Uuid
+  amount Decimal @db.Decimal(14,2)
+  paidDate DateTime @map("paid_date") @db.Date
+  method String
+  transactionId String @unique @map("transaction_id") @db.Uuid
+  reversedAt DateTime? @map("reversed_at") @db.Timestamptz(6)
+  reversedByUserId String? @map("reversed_by_user_id") @db.Uuid
+  reversalReason String? @map("reversal_reason")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  household Household @relation(fields:[householdId],references:[id])
+  bill Bill @relation(fields:[householdId,billId],references:[householdId,id])
+  transaction Transaction @relation(fields:[householdId,transactionId],references:[householdId,id])
+  actor User @relation("BillPaymentActor",fields:[actorUserId],references:[id])
+  reversedBy User? @relation("BillPaymentReverser",fields:[reversedByUserId],references:[id])
+  @@index([householdId,billId,createdAt(sort: Desc)])
+  @@unique([householdId,transactionId])
+  @@map("bill_payments")
 }

@@ -43,6 +43,11 @@ export class TransactionResponse {
   @ApiProperty(ts) updatedAt!: string;
   @ApiProperty({ description: 'UI hint only; the server re-checks on every write' })
   canEdit!: boolean;
+  @ApiProperty() linked!: boolean;
+  @ApiProperty({ nullable: true }) source!: {
+    type: 'bill_payment' | 'debt_repayment';
+    id: string;
+  } | null;
 }
 
 export class TransactionListResponse {
@@ -99,6 +104,14 @@ export class SummaryMonthResponse {
   @ApiProperty(money) expenses!: string;
 }
 
+export class PositionResponse {
+  @ApiProperty(money) goalsSaved!: string;
+  @ApiProperty(money) goalsTarget!: string;
+  @ApiProperty(money) debtOutstanding!: string;
+  @ApiProperty(money) billsUnpaidTotal!: string;
+  @ApiProperty() billsOverdueCount!: number;
+}
+
 export class SummaryResponse {
   @ApiProperty({
     type: String,
@@ -128,6 +141,7 @@ export class SummaryResponse {
     description: 'Always the last six Nairobi calendar months ending with the current one',
   })
   monthly!: SummaryMonthResponse[];
+  @ApiProperty({ type: () => PositionResponse }) position!: PositionResponse;
 }
 
 export class ErrorResponse {

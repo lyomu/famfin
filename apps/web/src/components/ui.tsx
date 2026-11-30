@@ -141,18 +141,37 @@ export function Modal({
 }
 export function ConfirmDialog({
   title,
+  description,
+  reason,
+  onReasonChange,
   onClose,
   onConfirm,
   pending,
 }: {
   title: string;
+  description?: string;
+  reason?: string;
+  onReasonChange?: (value: string) => void;
   onClose: () => void;
   onConfirm: () => void;
   pending: boolean;
 }) {
   return (
     <Modal title={title} onClose={onClose}>
-      <p>Are you sure?</p>
+      <p>{description ?? 'Are you sure?'}</p>
+      {onReasonChange && (
+        <FormField label="Reason (optional)">
+          {(id, errorId) => (
+            <input
+              id={id}
+              aria-describedby={errorId}
+              maxLength={200}
+              value={reason ?? ''}
+              onChange={(e) => onReasonChange(e.target.value)}
+            />
+          )}
+        </FormField>
+      )}
       <div className="modalactions">
         <button className="btn secondary" onClick={onClose}>
           Cancel

@@ -51,7 +51,9 @@ describe('create: validation', () => {
       'date',
       'description',
       'id',
+      'linked',
       'method',
+      'source',
       'type',
       'updatedAt',
     ]);
@@ -574,7 +576,7 @@ describe('edit and delete', () => {
     const food = await catId(o.b, EXPENSE);
     const tx = await mustAddTx(o.b, food);
     await ctx.db
-      .$executeRaw`UPDATE transactions SET source_type = 'bill', source_id = gen_random_uuid() WHERE id = ${tx.id}::uuid`;
+      .$executeRaw`UPDATE transactions SET source_type = 'bill_payment', source_id = gen_random_uuid() WHERE id = ${tx.id}::uuid`;
     const patch = await o.b.call('PATCH', `/transactions/${tx.id}`, { body: { description: 'x' } });
     assert.equal(patch.status, 422);
     assert.equal(patch.body.code, 'linked_record');

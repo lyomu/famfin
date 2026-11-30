@@ -10,6 +10,8 @@ export type Transaction = {
   categoryName: string;
   createdBy: { userId: string; name: string };
   canEdit: boolean;
+  linked: boolean;
+  source: { type: 'bill_payment' | 'debt_repayment'; id: string } | null;
 };
 export type List<T> = { items: T[]; page: number; limit: number; total: number };
 export type TransactionBody = {

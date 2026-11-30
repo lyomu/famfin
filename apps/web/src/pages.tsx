@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { budgets, createBudget, deleteBudget, patchBudget } from './api/budgets';
+import { bills } from './api/bills';
 import type { Budget } from './api/budgets';
 import { categories, createCategory, patchCategory } from './api/categories';
 import { errorText, fieldErrorsOf } from './api/client';
@@ -37,7 +38,10 @@ const height = (value: string, max: bigint) =>
   `${max === 0n ? 0 : Number((cents(value) * 100n) / max)}%`;
 const invalidateFinance = (qc: ReturnType<typeof useQueryClient>) =>
   void qc.invalidateQueries({
-    predicate: (q) => ['transactions', 'budgets', 'summary'].includes(String(q.queryKey[0])),
+    predicate: (q) =>
+      ['transactions', 'budgets', 'summary', 'goals', 'debts', 'bills'].includes(
+        String(q.queryKey[0]),
+      ),
   });
 
 export function Dashboard({ hid, role }: Props) {
@@ -50,6 +54,10 @@ export function Dashboard({ hid, role }: Props) {
     budget = useQuery({
       queryKey: ['budgets', hid, monthToday()],
       queryFn: () => budgets(monthToday()),
+    }),
+    upcoming = useQuery({
+      queryKey: ['bills', hid, 'upcoming-dashboard'],
+      queryFn: () => bills({ limit: '4' }),
     });
   const max =
     report.data?.monthly.reduce(
@@ -85,6 +93,7 @@ export function Dashboard({ hid, role }: Props) {
                 ['Income', report.data.income],
                 ['Expenses', report.data.expenses],
                 ['Net (income − expenses)', report.data.net],
+                ['Savings goals', report.data.position.goalsSaved],
               ] as const
             ).map(([label, value]) => (
               <Card key={label}>
@@ -157,29 +166,55 @@ export function Dashboard({ hid, role }: Props) {
               )}
             </Card>
           </div>
-          <Card>
-            <h2>Recent transactions</h2>
-            {recent.isPending ? (
-              <Skeleton />
-            ) : recent.isError ? (
-              <ErrorState error={recent.error} retry={() => void recent.refetch()} />
-            ) : recent.data.items.length === 0 ? (
-              <EmptyState>No transactions yet.</EmptyState>
-            ) : (
-              recent.data.items.map((t) => (
-                <div className="transaction" key={t.id}>
-                  <span className="ticon">{t.type === 'income' ? '↗' : '↘'}</span>
-                  <div className="tinfo">
-                    <strong>{t.description}</strong>
-                    <span>
-                      {t.categoryName} · {t.date}
-                    </span>
+          <div className="grid lowergrid">
+            <Card>
+              <h2>Recent transactions</h2>
+              {recent.isPending ? (
+                <Skeleton />
+              ) : recent.isError ? (
+                <ErrorState error={recent.error} retry={() => void recent.refetch()} />
+              ) : recent.data.items.length === 0 ? (
+                <EmptyState>No transactions yet.</EmptyState>
+              ) : (
+                recent.data.items.map((t) => (
+                  <div className="transaction" key={t.id}>
+                    <span className="ticon">{t.type === 'income' ? '↗' : '↘'}</span>
+                    <div className="tinfo">
+                      <strong>{t.description}</strong>
+                      <span>
+                        {t.categoryName} · {t.date}
+                      </span>
+                    </div>
+                    <span className="tamount">{kes(t.amount)}</span>
                   </div>
-                  <span className="tamount">{kes(t.amount)}</span>
-                </div>
-              ))
-            )}
-          </Card>
+                ))
+              )}
+            </Card>
+            <Card>
+              <h2>Upcoming bills</h2>
+              {upcoming.isPending ? (
+                <Skeleton />
+              ) : upcoming.isError ? (
+                <ErrorState error={upcoming.error} retry={() => void upcoming.refetch()} />
+              ) : upcoming.data.items.filter((b) => b.status !== 'paid').length === 0 ? (
+                <EmptyState>No unpaid bills.</EmptyState>
+              ) : (
+                upcoming.data.items
+                  .filter((b) => b.status !== 'paid')
+                  .map((b) => (
+                    <div className="transaction" key={b.id}>
+                      <div className="tinfo">
+                        <strong>{b.name}</strong>
+                        <span>
+                          {b.dueDate} · {b.status}
+                        </span>
+                      </div>
+                      <span className="tamount">{kes(b.amount)}</span>
+                    </div>
+                  ))
+              )}
+            </Card>
+          </div>
         </>
       )}
       {!canCreate(role) && <p className="sub">Your role is read-only.</p>}

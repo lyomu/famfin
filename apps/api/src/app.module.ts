@@ -8,6 +8,7 @@ import { OtpService } from './auth/otp.service.js';
 import { SessionService } from './auth/session.service.js';
 import { TokenService } from './auth/token.service.js';
 import { AuditService } from './common/audit.service.js';
+import { IdempotencyService } from './common/idempotency.service.js';
 import { systemClock } from './common/clock.js';
 import type { Clock } from './common/clock.js';
 import { CryptoService } from './common/crypto.service.js';
@@ -29,9 +30,16 @@ import {
   CategoriesController,
   TransactionsController,
   BudgetsController,
-  ReportsController,
 } from './finance/finance.controller.js';
 import { FinanceService } from './finance/finance.service.js';
+import { GoalsController } from './goals/goals.controller.js';
+import { GoalsService } from './goals/goals.service.js';
+import { DebtsController } from './debts/debts.controller.js';
+import { DebtsService } from './debts/debts.service.js';
+import { BillsController } from './bills/bills.controller.js';
+import { BillsService } from './bills/bills.service.js';
+import { ReportsController } from './reports/reports.controller.js';
+import { ReportsService } from './reports/reports.service.js';
 
 export interface AppOverrides {
   clock?: Clock;
@@ -53,6 +61,9 @@ export class AppModule {
         TransactionsController,
         BudgetsController,
         ReportsController,
+        GoalsController,
+        DebtsController,
+        BillsController,
       ],
       providers: [
         { provide: ENV, useValue: env },
@@ -62,6 +73,7 @@ export class AppModule {
         RateLimitService,
         CryptoService,
         AuditService,
+        IdempotencyService,
         OutboxService,
         TokenService,
         SessionService,
@@ -71,6 +83,10 @@ export class AppModule {
         HouseholdsService,
         HealthService,
         FinanceService,
+        GoalsService,
+        DebtsService,
+        BillsService,
+        ReportsService,
         { provide: APP_FILTER, useClass: AllExceptionsFilter },
         // Order matters: throttle → authenticate → tenant/role/entitlement. Deny by default.
         { provide: APP_GUARD, useClass: ThrottleGuard },

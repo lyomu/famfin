@@ -1,5 +1,4 @@
 import {
-  applyDecorators,
   Body,
   Controller,
   Delete,
@@ -21,11 +20,11 @@ import {
   ApiNoContentResponse,
   ApiOkResponse,
   ApiOperation,
-  ApiResponse,
   ApiTags,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { HouseholdScoped, Roles } from '../common/decorators.js';
+import { Errors } from '../common/swagger.js';
 import type { AppRequest } from '../common/request.js';
 import { HouseholdsService } from '../households/households.service.js';
 import {
@@ -38,7 +37,6 @@ import {
   PatchBudgetDto,
   PatchCategoryDto,
   PatchTransactionDto,
-  SummaryQuery,
   TransactionQuery,
 } from './dto.js';
 import { FinanceService } from './finance.service.js';
@@ -47,31 +45,9 @@ import {
   BudgetResponse,
   CategoryListResponse,
   CategoryResponse,
-  ErrorResponse,
-  SummaryResponse,
   TransactionListResponse,
   TransactionResponse,
 } from './responses.js';
-
-/** Errors every household-scoped route can return (guards + validation). */
-const Errors = (...extra: [number, string][]) =>
-  applyDecorators(
-    ApiResponse({ status: 400, description: 'validation_failed', type: ErrorResponse }),
-    ApiResponse({ status: 401, description: 'unauthenticated', type: ErrorResponse }),
-    ApiResponse({
-      status: 402,
-      description: 'subscription_restricted (past_due writes; expired/canceled everything)',
-      type: ErrorResponse,
-    }),
-    ApiResponse({
-      status: 403,
-      description: 'forbidden / not_a_member / no_active_household',
-      type: ErrorResponse,
-    }),
-    ...extra.map(([status, description]) =>
-      ApiResponse({ status, description, type: ErrorResponse }),
-    ),
-  );
 
 @ApiTags('categories')
 @ApiBearerAuth()
@@ -227,22 +203,5 @@ export class BudgetsController {
   @Errors([404, 'not_found'])
   remove(@Req() req: AppRequest, @Param() p: IdParam) {
     return this.svc.deleteBudget(HouseholdsService.ctx(req), p.id);
-  }
-}
-
-@ApiTags('reports')
-@ApiBearerAuth()
-@Controller('reports')
-export class ReportsController {
-  constructor(@Inject(FinanceService) private readonly svc: FinanceService) {}
-  @Get('summary')
-  @HouseholdScoped('read')
-  @ApiOperation({
-    summary: 'Dashboard totals and six months of cash flow (period=month|all, or from+to)',
-  })
-  @ApiOkResponse({ type: SummaryResponse })
-  @Errors()
-  summary(@Req() req: AppRequest, @Query() q: SummaryQuery) {
-    return this.svc.summary(HouseholdsService.ctx(req), q);
   }
 }

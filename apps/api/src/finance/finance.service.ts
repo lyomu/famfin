@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { Prisma } from '@famfin/db';
 import type { Category, CategoryType, Transaction } from '@famfin/db';
@@ -8,6 +7,7 @@ import type { Db } from '../common/audit.service.js';
 import type { Clock } from '../common/clock.js';
 import { ApiError } from '../common/errors.js';
 import { PrismaService } from '../common/prisma.service.js';
+import { IdempotencyService } from '../common/idempotency.service.js';
 import type {
   CreateBudgetDto,
   CreateCategoryDto,
@@ -45,6 +45,7 @@ export class FinanceService {
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
   ) {}
   private canManage(ctx: FinanceCtx) {
     return ctx.role === 'owner' || ctx.role === 'administrator';
@@ -54,7 +55,7 @@ export class FinanceService {
    * row lock until the surrounding transaction ends, so a concurrent archive cannot slip in between
    * the check and the insert/update that depends on it.
    */
-  private async lockedCategory(db: Db, ctx: FinanceCtx, id: string, type: CategoryType) {
+  async lockedCategory(db: Db, ctx: FinanceCtx, id: string, type: CategoryType) {
     const rows = await db.$queryRaw<{ id: string }[]>`
       SELECT id FROM categories
       WHERE id = ${id}::uuid AND household_id = ${ctx.householdId}::uuid
@@ -188,6 +189,10 @@ export class FinanceService {
       createdBy: { userId: row.createdBy.id, name: row.createdBy.fullName },
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
+      linked: !!row.sourceId,
+      source: row.sourceId
+        ? { type: row.sourceType as 'bill_payment' | 'debt_repayment', id: row.sourceId }
+        : null,
       canEdit:
         !row.sourceId &&
         (this.canManage(ctx) || (ctx.role === 'contributor' && row.createdByUserId === ctx.userId)),
@@ -197,23 +202,16 @@ export class FinanceService {
     category: { select: { name: true } },
     createdBy: { select: { id: true, fullName: true } },
   } as const;
-  async transactions(ctx: FinanceCtx, q: TransactionQuery) {
+  transactionWhere(
+    ctx: FinanceCtx,
+    q: Pick<TransactionQuery, 'type' | 'categoryId' | 'q' | 'from' | 'to'>,
+  ): Prisma.TransactionWhereInput {
     if (q.from) calendarDate(q.from, false, 'from');
     if (q.to) calendarDate(q.to, false, 'to');
     if (q.from && q.to && q.from > q.to)
       throw new ApiError(400, 'validation_failed', 'from must be on or before to.', [
         { field: 'from', message: 'must be on or before to' },
       ]);
-    const page = q.page ? parseInt(q.page, 10) : 1,
-      limit = q.limit ? parseInt(q.limit, 10) : 25;
-    if (
-      !Number.isSafeInteger(page) ||
-      page < 1 ||
-      !Number.isSafeInteger(limit) ||
-      limit < 1 ||
-      limit > 100
-    )
-      throw new ApiError(400, 'validation_failed', 'Invalid pagination.');
     const where: Prisma.TransactionWhereInput = {
       householdId: ctx.householdId,
       deletedAt: null,
@@ -227,6 +225,20 @@ export class FinanceService {
         ...(q.to ? { lte: calendarDate(q.to, false, 'to') } : {}),
       },
     };
+    return where;
+  }
+  async transactions(ctx: FinanceCtx, q: TransactionQuery) {
+    const page = q.page ? parseInt(q.page, 10) : 1,
+      limit = q.limit ? parseInt(q.limit, 10) : 25;
+    if (
+      !Number.isSafeInteger(page) ||
+      page < 1 ||
+      !Number.isSafeInteger(limit) ||
+      limit < 1 ||
+      limit > 100
+    )
+      throw new ApiError(400, 'validation_failed', 'Invalid pagination.');
+    const where = this.transactionWhere(ctx, q);
     const [total, rows] = await this.prisma.db.$transaction([
       this.prisma.db.transaction.count({ where }),
       this.prisma.db.transaction.findMany({
@@ -248,50 +260,23 @@ export class FinanceService {
     return this.serializeTransaction(ctx, row);
   }
   async createTransaction(ctx: FinanceCtx, dto: CreateTransactionDto, key: string) {
-    if (!/^[A-Za-z0-9_-]{16,64}$/.test(key || ''))
-      throw new ApiError(400, 'validation_failed', 'Valid Idempotency-Key required.');
+    this.idempotency.validate(key);
     const amount = money(dto.amount),
       date = calendarDate(dto.date);
-    const fingerprint = createHash('sha256')
-      .update(
-        JSON.stringify({
-          type: dto.type,
-          amount: amount.toFixed(2),
-          description: dto.description,
-          categoryId: dto.categoryId,
-          method: dto.method,
-          date: dto.date,
-        }),
-      )
-      .digest('hex');
-    const selector = {
-      householdId_userId_operation_key: {
-        householdId: ctx.householdId,
-        userId: ctx.userId,
-        operation: 'transaction.create',
-        key,
+    return this.idempotency.run(
+      ctx,
+      'transaction.create',
+      key,
+      {
+        type: dto.type,
+        amount: amount.toFixed(2),
+        description: dto.description,
+        categoryId: dto.categoryId,
+        method: dto.method,
+        date: dto.date,
       },
-    };
-    await this.prisma.db.idempotencyKey.deleteMany({
-      where: {
-        householdId: ctx.householdId,
-        userId: ctx.userId,
-        operation: 'transaction.create',
-        key,
-        expiresAt: { lte: this.clock.now() },
-      },
-    });
-    const replay = async () => {
-      const old = await this.prisma.db.idempotencyKey.findUnique({ where: selector });
-      if (!old) return null;
-      if (old.requestFingerprint !== fingerprint)
-        throw new ApiError(422, 'idempotency_key_reused', 'Use a new key for a different request.');
-      return { item: await this.transaction(ctx, old.resourceId), replayed: true };
-    };
-    const existing = await replay();
-    if (existing) return existing;
-    try {
-      const id = await this.prisma.db.$transaction(async (tx) => {
+      (id) => this.transaction(ctx, id),
+      async (tx) => {
         await this.lockedCategory(tx, ctx, dto.categoryId, dto.type);
         const row = await tx.transaction.create({
           data: {
@@ -303,17 +288,6 @@ export class FinanceService {
             description: dto.description,
             method: dto.method,
             createdByUserId: ctx.userId,
-          },
-        });
-        await tx.idempotencyKey.create({
-          data: {
-            householdId: ctx.householdId,
-            userId: ctx.userId,
-            operation: 'transaction.create',
-            key,
-            requestFingerprint: fingerprint,
-            resourceId: row.id,
-            expiresAt: new Date(this.clock.now().getTime() + 86400000),
           },
         });
         await this.audit.record(
@@ -330,15 +304,8 @@ export class FinanceService {
           tx,
         );
         return row.id;
-      });
-      return { item: await this.transaction(ctx, id), replayed: false };
-    } catch (error) {
-      if (unique(error)) {
-        const old = await replay();
-        if (old) return old;
-      }
-      throw error;
-    }
+      },
+    );
   }
   private async mutableTransaction(ctx: FinanceCtx, id: string) {
     const row = await this.prisma.db.transaction.findFirst({

@@ -7,6 +7,11 @@ import { errorText, logout, refresh, setSignedOutHandler } from './api/client';
 import { billingStatus } from './api/billing';
 import { acceptInvite, me, switchHousehold } from './api/households';
 import { Dashboard, BudgetsPage, TransactionsPage } from './pages';
+import { GoalsPage } from './pages/Goals';
+import { DebtsPage } from './pages/Debts';
+import { BillsPage } from './pages/Bills';
+import { HouseholdPage } from './pages/Household';
+import { ReportsPage } from './pages/Reports';
 import { EmptyState, ErrorState, Skeleton, Toast } from './components/ui';
 import { applyTheme, readTheme } from './theme';
 import type { Theme } from './theme';
@@ -245,6 +250,8 @@ function Shell({
     enabled: !!hid,
     retry: false,
   });
+  const actionRole =
+    billing.data?.entitlement.status === 'past_due' ? 'viewer' : (household?.role ?? 'viewer');
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(''), 4000);
@@ -265,8 +272,8 @@ function Shell({
       // Drop every cached finance result of the previous household, but keep the observed ['me']
       // query (clear() would detach the mounted component from it and leave the UI on the old role).
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
-      await qc.invalidateQueries({ queryKey: ['me'] });
       navigate('/');
+      await qc.invalidateQueries({ queryKey: ['me'] });
     } catch (e) {
       setToast(errorText(e));
     }
@@ -392,23 +399,52 @@ function Shell({
           <p className="notice">Your household is read-only while payment is overdue.</p>
         )}
         {['expired', 'canceled'].includes(billing.data?.entitlement.status ?? '') ? (
-          <section className="card">
-            <h2>Trial ended</h2>
-            <p>The household owner will be able to subscribe in a later release.</p>
-          </section>
+          household.role === 'owner' ? (
+            <ReportsPage hid={hid} role={household.role} notify={setToast} expired />
+          ) : (
+            <section className="card">
+              <h1>Trial ended</h1>
+              <p>The household owner will be able to subscribe in a later release.</p>
+            </section>
+          )
         ) : (
           <Routes>
-            <Route
-              path="/"
-              element={<Dashboard hid={hid} role={household.role} notify={setToast} />}
-            />
+            <Route path="/" element={<Dashboard hid={hid} role={actionRole} notify={setToast} />} />
             <Route
               path="/transactions"
-              element={<TransactionsPage hid={hid} role={household.role} notify={setToast} />}
+              element={<TransactionsPage hid={hid} role={actionRole} notify={setToast} />}
             />
             <Route
               path="/budgets"
-              element={<BudgetsPage hid={hid} role={household.role} notify={setToast} />}
+              element={<BudgetsPage hid={hid} role={actionRole} notify={setToast} />}
+            />
+            <Route
+              path="/goals"
+              element={<GoalsPage hid={hid} role={actionRole} notify={setToast} />}
+            />
+            <Route
+              path="/debts"
+              element={<DebtsPage hid={hid} role={actionRole} notify={setToast} />}
+            />
+            <Route
+              path="/bills"
+              element={<BillsPage hid={hid} role={actionRole} notify={setToast} />}
+            />
+            <Route
+              path="/household"
+              element={
+                <HouseholdPage
+                  hid={hid}
+                  role={actionRole}
+                  notify={setToast}
+                  userEmail={user.email}
+                  refreshUser={refreshUser}
+                />
+              }
+            />
+            <Route
+              path="/reports"
+              element={<ReportsPage hid={hid} role={household.role} notify={setToast} />}
             />
             <Route
               path="/accept-invite"

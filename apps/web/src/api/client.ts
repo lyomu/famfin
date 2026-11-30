@@ -85,6 +85,22 @@ export async function request<T>(
   }
   return response.status === 204 ? (undefined as T) : (response.json() as Promise<T>);
 }
+export async function download(path: string, retry = true): Promise<Blob> {
+  const headers = new Headers();
+  if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
+  const response = await fetch(`/api/v1${path}`, { credentials: 'include', headers });
+  if (response.status === 401 && retry && (await refresh())) return download(path, false);
+  if (!response.ok) {
+    let detail: ApiFailure = { code: 'request_failed', message: 'Download failed.' };
+    try {
+      detail = (await response.json()) as ApiFailure;
+    } catch {
+      /* non-JSON error body; keep generic detail */
+    }
+    throw new ApiError(response.status, detail);
+  }
+  return response.blob();
+}
 /** Server field errors keyed by field name, for inline form messages. */
 export const fieldErrorsOf = (error: unknown): Record<string, string> =>
   error instanceof ApiError
