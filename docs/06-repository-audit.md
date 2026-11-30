@@ -12,7 +12,7 @@ Date: 2026-11-30 · Scope: Phase 0 only · Commit: `3af9906` on branch `phase-0-
 | Original DOCX/PDF   | Present in Downloads (`FamFin___Full-Stack_Technical_Documentation.docx/.pdf`); not copied. Markdown conversion is `docs/00`.                                                                                            |
 | Nested AGENTS.md    | None.                                                                                                                                                                                                                    |
 | Env / secrets       | No `.env` present; `.env.example` has placeholders only.                                                                                                                                                                 |
-| Docs touched by me  | **Whitespace-only reformatting** of 7 supplied files by an accidental `prettier --write` (blank lines, table padding): `AGENTS.md`, `docs/00`–`05`, `prompts/01`. No wording changed. See "Incidents". Originals are in `C:\Users\gmnyo\Downloads\FamFin_Codex_Implementation_Pack\`. |
+| Docs touched by me  | An accidental `prettier --write` reformatted whitespace in 8 supplied files (`AGENTS.md`, `docs/00`–`05`, `prompts/01`). **Restored byte-for-byte from the original pack** at the user's request (7 identical to the pack; `docs/05` differs only by the Phase 0 tracker row). See "Incidents". |
 
 ## 2. Prototype inventory
 
@@ -168,7 +168,7 @@ Prisma models + first migration → signup/verify/login/reset/refresh/logout wit
 
 ## 12. Incidents
 
-- `pnpm format` (prettier `--write .`) rewrote whitespace in 7 supplied docs before they were added to `.prettierignore`. Content unchanged. An attempt to restore byte-exact originals from the downloaded pack was blocked by the permission classifier and was not retried; the user should decide whether to restore them.
+- `pnpm format` (prettier `--write .`) rewrote whitespace in 8 supplied docs (earlier text said 7; it was 8) before they were added to `.prettierignore`. Content was unchanged. A first restore attempt was blocked by the permission classifier and not retried; after the user explicitly asked, the originals were copied back from `FamFin_Codex_Implementation_Pack` (verified with `cmp`), and the `docs/05` tracker row was re-applied. Commit `3af9906` contains the reformatted versions; the restore is a later commit.
 
 ## 13. Blockers / needs from the product owner
 

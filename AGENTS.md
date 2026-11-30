@@ -3,7 +3,6 @@
 FamFin is a Kenya-focused household budgeting SaaS. Preserve the supplied prototype's visual identity and build a real, household-scoped backend. It is not a bank, wallet, payment intermediary or lending product. M-Pesa collects FamFin subscription fees only; household bill payments and debt repayments are recorded, not sent to third parties.
 
 ## Read before implementation
-
 - `docs/00-original-specification.md`: original requirements and UI entity fields.
 - `docs/01-product-decisions.md`: proposed resolutions, defaults and approval gates. Explicit user-approved decisions supersede these proposals; never silently resolve a material conflict.
 - `docs/02-architecture-data.md`: stack, schema and financial invariants.
@@ -12,7 +11,6 @@ FamFin is a Kenya-focused household budgeting SaaS. Preserve the supplied protot
 - `docs/05-implementation-plan.md`: phase gates and acceptance criteria.
 
 ## Working rules
-
 - Inspect existing repo, git status, prototype and existing instructions first. Do not overwrite existing code, uncommitted changes or nested AGENTS.md. If repo is empty, scaffold as specified. If prototype is missing, flag the blocker; do not invent a replacement design or claim visual parity.
 - Use React/Vite/TypeScript, NestJS, PostgreSQL/Prisma, Redis/BullMQ unless the user approves a different stack. Prefer maintained compatible stable versions and a committed lockfile. No unnecessary microservices or new dependencies.
 - All tenant-scoped queries, writes, aggregates, exports and job handlers must enforce active membership and tenant identity on the server. Never trust a household ID or role from a client without validation. Deny by default. Never use floating-point money arithmetic.

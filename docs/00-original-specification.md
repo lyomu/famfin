@@ -24,14 +24,14 @@ Stack: one .html file, vanilla JS, no build step, no framework.
 
 Data model (from the sample object and data object in-script):
 
-| Entity       | Fields (as used today)                                                              |
-| ------------ | ----------------------------------------------------------------------------------- |
-| transactions | id, date, description, category, method, type (income/expense), amount              |
-| budgets      | id, category, allocated                                                             |
-| goals        | id, name, target, saved, date                                                       |
-| debts        | id, name, original, balance, monthly, due                                           |
-| bills        | id, name, category, amount, due, status (Upcoming/Paid)                             |
-| members      | id, name, relationship, role (Owner/Contributor/Viewer/Administrator), contribution |
+| Entity | Fields (as used today) |
+| --- | --- |
+| transactions | id, date, description, category, method, type (income/expense), amount |
+| budgets | id, category, allocated |
+| goals | id, name, target, saved, date |
+| debts | id, name, original, balance, monthly, due |
+| bills | id, name, category, amount, due, status (Upcoming/Paid) |
+| members | id, name, relationship, role (Owner/Contributor/Viewer/Administrator), contribution |
 
 Behaviour today: load()/save() read and write the whole data object to localStorage; every page re-renders from that in-memory object (renderAll, renderDashboard, renderTransactions, renderBudgets, renderGoals, etc.); CSV export and a full JSON "backup" are generated client-side with Blob/download(); a light/dark theme toggle persists separately under famfin_theme.
 
@@ -39,44 +39,44 @@ What the rebuild must preserve: the page layout, the navigation items, the visua
 
 ### 3. Target product overview
 
-| Capability        | Prototype                          | Target product                                                          |
-| ----------------- | ---------------------------------- | ----------------------------------------------------------------------- |
-| Data storage      | Browser localStorage               | PostgreSQL database on a server                                         |
-| Users             | None (single implicit "demo" user) | Real accounts, email + password, multi-user households                  |
-| Verification      | None                               | Email OTP at signup, login step-up, and password reset                  |
-| Notifications     | None                               | Transactional email (and optional SMS) for OTP, bills, budgets, billing |
-| Payments          | None                               | M-Pesa STK Push (+ optional card) for subscription billing              |
-| Access model      | Fully open                         | 30-day free trial, then paid subscription required                      |
-| Multi-device      | No (single browser)                | Yes — same account, any device                                          |
-| Household sharing | Simulated locally                  | Real invitations, server-enforced roles                                 |
+| Capability | Prototype | Target product |
+| --- | --- | --- |
+| Data storage | Browser localStorage | PostgreSQL database on a server |
+| Users | None (single implicit "demo" user) | Real accounts, email + password, multi-user households |
+| Verification | None | Email OTP at signup, login step-up, and password reset |
+| Notifications | None | Transactional email (and optional SMS) for OTP, bills, budgets, billing |
+| Payments | None | M-Pesa STK Push (+ optional card) for subscription billing |
+| Access model | Fully open | 30-day free trial, then paid subscription required |
+| Multi-device | No (single browser) | Yes — same account, any device |
+| Household sharing | Simulated locally | Real invitations, server-enforced roles |
 
 ### 4. System architecture
 
 [ Browser / Mobile Web (SPA) ]
-| HTTPS (JSON over REST, JWT in Authorization header)
-v
+        |  HTTPS (JSON over REST, JWT in Authorization header)
+        v
 [ API Gateway / Load balancer ]
-v
+        v
 [ Backend API service (Node.js/NestJS or Django) ]
-|--- [ PostgreSQL ] (primary data store)
-|--- [ Redis ] (sessions/cache, rate limiting, job queue)
-|--- [ Background worker ] (BullMQ/Celery) --> [ Email provider API ]
-| --> [ SMS provider API (optional) ]
-|--- [ M-Pesa Daraja API ] (STK Push, callbacks)
-|--- [ Scheduler / cron ] (bill reminders, trial expiry, renewal charges)
+   |--- [ PostgreSQL ] (primary data store)
+   |--- [ Redis ] (sessions/cache, rate limiting, job queue)
+   |--- [ Background worker ] (BullMQ/Celery) --> [ Email provider API ]
+   |                                          --> [ SMS provider API (optional) ]
+   |--- [ M-Pesa Daraja API ] (STK Push, callbacks)
+   |--- [ Scheduler / cron ] (bill reminders, trial expiry, renewal charges)
 
 Recommended stack (either column is acceptable; pick one and be consistent):
 
-| Layer           | Option A                                                                                    | Option B                                    |
-| --------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| Frontend        | React + Vite + TypeScript, Tailwind (reusing current CSS tokens)                            | Keep vanilla JS, modularize into ES modules |
-| Backend         | Node.js + NestJS (or Express) + TypeScript                                                  | Django + Django REST Framework (Python)     |
-| Database        | PostgreSQL                                                                                  | PostgreSQL                                  |
-| Cache/Queue     | Redis + BullMQ                                                                              | Redis + Celery                              |
-| Email           | Postmark or SendGrid or AWS SES                                                             | same                                        |
-| SMS/OTP channel | Africa's Talking (Kenya-focused) or Twilio                                                  | same                                        |
-| Payments        | Safaricom Daraja API (M-Pesa STK Push)                                                      | same                                        |
-| Hosting         | Render/Railway/Fly.io or AWS (ECS/EB) for API, Vercel/Netlify or S3+CloudFront for frontend | same                                        |
+| Layer | Option A | Option B |
+| --- | --- | --- |
+| Frontend | React + Vite + TypeScript, Tailwind (reusing current CSS tokens) | Keep vanilla JS, modularize into ES modules |
+| Backend | Node.js + NestJS (or Express) + TypeScript | Django + Django REST Framework (Python) |
+| Database | PostgreSQL | PostgreSQL |
+| Cache/Queue | Redis + BullMQ | Redis + Celery |
+| Email | Postmark or SendGrid or AWS SES | same |
+| SMS/OTP channel | Africa's Talking (Kenya-focused) or Twilio | same |
+| Payments | Safaricom Daraja API (M-Pesa STK Push) | same |
+| Hosting | Render/Railway/Fly.io or AWS (ECS/EB) for API, Vercel/Netlify or S3+CloudFront for frontend | same |
 
 The rest of this document assumes Option A (Node/NestJS + PostgreSQL + Redis) for concreteness, but the contracts (API routes, DB schema, flows) apply either way.
 
@@ -85,14 +85,14 @@ The rest of this document assumes Option A (Node/NestJS + PostgreSQL + Redis) fo
 #### 5.1 Project structure
 
 /src
-/api — thin fetch wrapper + one file per domain (auth.ts, transactions.ts, billing.ts, otp.ts...)
-/pages — Dashboard, Transactions, Budgets, Goals, Debts, Bills, Household, Reports, Settings
-/components — Card, Table, Modal, Toast, ProgressBar, Pill, FormField (map 1:1 to existing CSS classes)
-/auth — Login, Signup, VerifyOtp, ForgotPassword, ResetPassword
-/billing — PlanSelect, TrialBanner, PaywallGate, PaymentStatus
-/context — AuthContext (current user, token), SubscriptionContext (plan/status), ThemeContext
-/hooks — useTransactions, useBudgets, useGoals, useDebts, useBills, useMembers
-/styles — port the existing `:root` CSS variables and dark-mode block as-is
+  /api          — thin fetch wrapper + one file per domain (auth.ts, transactions.ts, billing.ts, otp.ts...)
+  /pages        — Dashboard, Transactions, Budgets, Goals, Debts, Bills, Household, Reports, Settings
+  /components   — Card, Table, Modal, Toast, ProgressBar, Pill, FormField (map 1:1 to existing CSS classes)
+  /auth         — Login, Signup, VerifyOtp, ForgotPassword, ResetPassword
+  /billing      — PlanSelect, TrialBanner, PaywallGate, PaymentStatus
+  /context      — AuthContext (current user, token), SubscriptionContext (plan/status), ThemeContext
+  /hooks        — useTransactions, useBudgets, useGoals, useDebts, useBills, useMembers
+  /styles       — port the existing `:root` CSS variables and dark-mode block as-is
 
 Keep the existing class names (.card, .btn, .pill, .table, .progressrow, .track/.fill, .modalback/.modal, .toast) so the visual design carries over unchanged; only the data source changes, from data.transactions (local object) to useTransactions() (API-backed hook with cache).
 
@@ -110,15 +110,15 @@ exportCSV()/backupData() can stay client-side for the currently loaded page of d
 
 #### 5.3 New screens to add
 
-| Screen                                 | Purpose                                                                                                                                |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| Sign up                                | Email, password, household name → triggers OTP email                                                                                   |
-| Verify OTP                             | 6-digit code entry, resend button with cooldown timer                                                                                  |
-| Log in                                 | Email + password; optional step-up OTP for new devices                                                                                 |
-| Forgot / reset password                | Request OTP by email → enter OTP + new password                                                                                        |
-| Plan & billing                         | Shows trial countdown, lets the user pick Monthly (KES 299) or Annual (KES 2,999), shows M-Pesa phone-number prompt and payment status |
-| Paywall / trial-ended screen           | Shown instead of the app once the trial or subscription has lapsed, with a single "Subscribe" call to action                           |
-| Notification preferences (in Settings) | Toggle email notifications per category: bill reminders, budget alerts, billing receipts, product updates                              |
+| Screen | Purpose |
+| --- | --- |
+| Sign up | Email, password, household name → triggers OTP email |
+| Verify OTP | 6-digit code entry, resend button with cooldown timer |
+| Log in | Email + password; optional step-up OTP for new devices |
+| Forgot / reset password | Request OTP by email → enter OTP + new password |
+| Plan & billing | Shows trial countdown, lets the user pick Monthly (KES 299) or Annual (KES 2,999), shows M-Pesa phone-number prompt and payment status |
+| Paywall / trial-ended screen | Shown instead of the app once the trial or subscription has lapsed, with a single "Subscribe" call to action |
+| Notification preferences (in Settings) | Toggle email notifications per category: bill reminders, budget alerts, billing receipts, product updates |
 
 #### 5.4 Route/feature gating
 
@@ -137,21 +137,21 @@ This mirrors how SaaS products gate access and keeps the enforcement server-side
 #### 6.1 Service layout
 
 /src
-/modules
-auth/ signup, login, refresh, logout, OTP issue+verify
-users/ profile, password change
-households/ household CRUD, members, roles/invitations
-transactions/ CRUD + category rules
-budgets/ CRUD, monthly rollover
-goals/ CRUD, contributions
-debts/ CRUD, repayments
-bills/ CRUD, status, reminder scheduling
-reports/ aggregation endpoints, CSV/JSON export
-billing/ plans, subscriptions, invoices, M-Pesa webhooks
-notifications/ templates, send log, user preferences
-/common guards (JwtAuthGuard, SubscriptionGuard), interceptors, pipes
-/jobs cron tasks (trial expiry, bill reminders, renewal charge attempts)
-/config env schema validation
+  /modules
+    auth/            signup, login, refresh, logout, OTP issue+verify
+    users/           profile, password change
+    households/      household CRUD, members, roles/invitations
+    transactions/    CRUD + category rules
+    budgets/         CRUD, monthly rollover
+    goals/           CRUD, contributions
+    debts/           CRUD, repayments
+    bills/           CRUD, status, reminder scheduling
+    reports/         aggregation endpoints, CSV/JSON export
+    billing/         plans, subscriptions, invoices, M-Pesa webhooks
+    notifications/   templates, send log, user preferences
+  /common            guards (JwtAuthGuard, SubscriptionGuard), interceptors, pipes
+  /jobs              cron tasks (trial expiry, bill reminders, renewal charge attempts)
+  /config            env schema validation
 
 #### 6.2 Authentication model
 
@@ -169,12 +169,12 @@ Household-scoped data access: every table carries a household_id; every query is
 
 Reuse the roles already present in the prototype's Household page and extend them with real permission checks:
 
-| Role          | Can view | Can add/edit records                       | Can manage billing | Can invite/remove members |
-| ------------- | -------- | ------------------------------------------ | ------------------ | ------------------------- |
-| Owner         | Yes      | Yes                                        | Yes                | Yes                       |
-| Administrator | Yes      | Yes                                        | No                 | Yes                       |
-| Contributor   | Yes      | Yes (own entries by default, configurable) | No                 | No                        |
-| Viewer        | Yes      | No                                         | No                 | No                        |
+| Role | Can view | Can add/edit records | Can manage billing | Can invite/remove members |
+| --- | --- | --- | --- | --- |
+| Owner | Yes | Yes | Yes | Yes |
+| Administrator | Yes | Yes | No | Yes |
+| Contributor | Yes | Yes (own entries by default, configurable) | No | No |
+| Viewer | Yes | No | No | No |
 
 ### 7. Database schema
 
@@ -182,79 +182,79 @@ PostgreSQL, one schema per environment. All monetary amounts stored as numeric(1
 
 -- Identity & household
 users(id uuid pk, email citext unique not null, email_verified_at timestamptz,
-password_hash text not null, phone text, phone_verified_at timestamptz,
-full_name text, created_at timestamptz default now())
+      password_hash text not null, phone text, phone_verified_at timestamptz,
+      full_name text, created_at timestamptz default now())
 
 households(id uuid pk, name text not null, currency text default 'KES',
-owner_user_id uuid references users(id), created_at timestamptz default now())
+           owner_user_id uuid references users(id), created_at timestamptz default now())
 
 household_members(id uuid pk, household_id uuid references households(id),
-user_id uuid references users(id) null, -- null until invite accepted
-invite_email citext, name text, relationship text, role text
-check (role in ('owner','administrator','contributor','viewer')),
-monthly_contribution numeric(14,2) default 0,
-status text check (status in ('invited','active','removed')),
-created_at timestamptz default now())
+                   user_id uuid references users(id) null, -- null until invite accepted
+                   invite_email citext, name text, relationship text, role text
+                     check (role in ('owner','administrator','contributor','viewer')),
+                   monthly_contribution numeric(14,2) default 0,
+                   status text check (status in ('invited','active','removed')),
+                   created_at timestamptz default now())
 
 -- Core financial data (each row scoped by household_id, matches prototype fields)
 transactions(id uuid pk, household_id uuid references households(id),
-created_by uuid references users(id), date date not null,
-description text, category text, method text,
-type text check (type in ('income','expense')),
-amount numeric(14,2) not null, created_at timestamptz default now())
+             created_by uuid references users(id), date date not null,
+             description text, category text, method text,
+             type text check (type in ('income','expense')),
+             amount numeric(14,2) not null, created_at timestamptz default now())
 
 budgets(id uuid pk, household_id uuid references households(id),
-category text not null, allocated numeric(14,2) not null,
-period_month date not null) -- first-of-month, enables monthly history
+        category text not null, allocated numeric(14,2) not null,
+        period_month date not null) -- first-of-month, enables monthly history
 
 goals(id uuid pk, household_id uuid references households(id),
-name text, target numeric(14,2), saved numeric(14,2) default 0, target_date date)
+      name text, target numeric(14,2), saved numeric(14,2) default 0, target_date date)
 
 debts(id uuid pk, household_id uuid references households(id),
-name text, original numeric(14,2), balance numeric(14,2),
-monthly_payment numeric(14,2), due_date date)
+      name text, original numeric(14,2), balance numeric(14,2),
+      monthly_payment numeric(14,2), due_date date)
 
 bills(id uuid pk, household_id uuid references households(id),
-name text, category text, amount numeric(14,2), due_date date,
-status text check (status in ('upcoming','paid','overdue')),
-reminder_sent_at timestamptz)
+      name text, category text, amount numeric(14,2), due_date date,
+      status text check (status in ('upcoming','paid','overdue')),
+      reminder_sent_at timestamptz)
 
 -- OTP / verification
 otp_codes(id uuid pk, user_id uuid references users(id),
-purpose text check (purpose in ('signup','login','password_reset','change_email')),
-code_hash text not null, channel text check (channel in ('email','sms')),
-destination text not null, -- the email/phone it was sent to
-expires_at timestamptz not null, attempts int default 0,
-consumed_at timestamptz, created_at timestamptz default now())
+           purpose text check (purpose in ('signup','login','password_reset','change_email')),
+           code_hash text not null, channel text check (channel in ('email','sms')),
+           destination text not null, -- the email/phone it was sent to
+           expires_at timestamptz not null, attempts int default 0,
+           consumed_at timestamptz, created_at timestamptz default now())
 
 -- Subscriptions & billing
 plans(id uuid pk, code text unique, name text, price numeric(10,2),
-billing_interval text check (billing_interval in ('monthly','annual')), currency text default 'KES')
+      billing_interval text check (billing_interval in ('monthly','annual')), currency text default 'KES')
 -- seed: ('monthly','Monthly',199,'monthly'), ('annual','Annual',2999,'annual')
 
 subscriptions(id uuid pk, household_id uuid references households(id) unique,
-plan_id uuid references plans(id) null, -- null while trialing, no plan chosen yet
-status text check (status in ('trialing','active','past_due','canceled','expired')),
-trial_ends_at timestamptz, current_period_end timestamptz,
-cancel_at_period_end boolean default false,
-created_at timestamptz default now())
+              plan_id uuid references plans(id) null, -- null while trialing, no plan chosen yet
+              status text check (status in ('trialing','active','past_due','canceled','expired')),
+              trial_ends_at timestamptz, current_period_end timestamptz,
+              cancel_at_period_end boolean default false,
+              created_at timestamptz default now())
 
 invoices(id uuid pk, subscription_id uuid references subscriptions(id),
-amount numeric(10,2), currency text default 'KES', status text
-check (status in ('pending','paid','failed')),
-provider text check (provider in ('mpesa','card')),
-provider_reference text, paid_at timestamptz, created_at timestamptz default now())
+         amount numeric(10,2), currency text default 'KES', status text
+           check (status in ('pending','paid','failed')),
+         provider text check (provider in ('mpesa','card')),
+         provider_reference text, paid_at timestamptz, created_at timestamptz default now())
 
 -- Notifications
 notification_log(id uuid pk, user_id uuid references users(id), channel text,
-template text, status text check (status in ('queued','sent','failed')),
-payload jsonb, sent_at timestamptz, created_at timestamptz default now())
+                  template text, status text check (status in ('queued','sent','failed')),
+                  payload jsonb, sent_at timestamptz, created_at timestamptz default now())
 
 notification_preferences(user_id uuid references users(id) primary key,
-bill_reminders boolean default true,
-budget_alerts boolean default true,
-billing_emails boolean default true, -- receipts/renewal cannot be fully disabled
-product_updates boolean default true)
+                          bill_reminders boolean default true,
+                          budget_alerts boolean default true,
+                          billing_emails boolean default true, -- receipts/renewal cannot be fully disabled
+                          product_updates boolean default true)
 
 Indexes to add: transactions(household_id, date), bills(household_id, due_date, status), otp_codes(user_id, purpose, consumed_at), subscriptions(status, current_period_end) for the renewal cron job.
 
@@ -262,12 +262,12 @@ Indexes to add: transactions(household_id, date), bills(household_id, due_date, 
 
 #### 8.1 Where OTP is used
 
-| Flow                                                          | Trigger                                 | Channel                                                        |
-| ------------------------------------------------------------- | --------------------------------------- | -------------------------------------------------------------- |
-| Email verification at signup                                  | Immediately after account creation      | Email                                                          |
-| Login step-up (new device/location, optional but recommended) | Suspicious or first login from a device | Email (SMS optional upsell)                                    |
-| Password reset                                                | User requests "Forgot password"         | Email                                                          |
-| Change of email or phone                                      | User edits that field in Settings       | OTP sent to the new destination before the change is committed |
+| Flow | Trigger | Channel |
+| --- | --- | --- |
+| Email verification at signup | Immediately after account creation | Email |
+| Login step-up (new device/location, optional but recommended) | Suspicious or first login from a device | Email (SMS optional upsell) |
+| Password reset | User requests "Forgot password" | Email |
+| Change of email or phone | User edits that field in Settings | OTP sent to the new destination before the change is committed |
 
 #### 8.2 OTP generation and storage rules
 
@@ -287,21 +287,21 @@ Never reveal in the response whether an email exists in the system (the "request
 
 #### 8.3 API flow
 
-POST /auth/signup { email, password, full_name, household_name }
--> creates user (email_verified_at = null), creates household, issues OTP, sends email, returns 201
+POST /auth/signup              { email, password, full_name, household_name }
+  -> creates user (email_verified_at = null), creates household, issues OTP, sends email, returns 201
 
-POST /auth/otp/verify { email, purpose: 'signup', code }
--> marks email verified, issues access+refresh tokens, returns 200
+POST /auth/otp/verify          { email, purpose: 'signup', code }
+  -> marks email verified, issues access+refresh tokens, returns 200
 
-POST /auth/otp/resend { email, purpose }
--> rate-limited as above, returns 202 always
+POST /auth/otp/resend          { email, purpose }
+  -> rate-limited as above, returns 202 always
 
-POST /auth/login { email, password }
--> if device/IP is new -> 200 with { requires_otp: true } and an OTP is sent
--> otherwise -> 200 with access+refresh tokens directly
+POST /auth/login               { email, password }
+  -> if device/IP is new -> 200 with { requires_otp: true } and an OTP is sent
+  -> otherwise -> 200 with access+refresh tokens directly
 
-POST /auth/password/forgot { email } -> always 202, sends OTP if the account exists
-POST /auth/password/reset { email, code, new_password } -> verifies OTP, updates password_hash
+POST /auth/password/forgot     { email }  -> always 202, sends OTP if the account exists
+POST /auth/password/reset      { email, code, new_password } -> verifies OTP, updates password_hash
 
 ### 9. Email notification system
 
@@ -311,20 +311,20 @@ All emails are sent asynchronously through a queue, never inline in the request/
 
 #### 9.2 Transactional templates to build
 
-| Template                   | Trigger                                                         | Key variables                                       |
-| -------------------------- | --------------------------------------------------------------- | --------------------------------------------------- |
-| otp_code                   | Any OTP request (Section 8)                                     | code, purpose, expires_in_minutes                   |
-| welcome                    | Email verified                                                  | full_name, household_name                           |
-| trial_started              | Signup complete                                                 | trial_ends_at                                       |
-| trial_ending_soon          | 3 days before trial_ends_at (cron)                              | days_left, plan prices                              |
-| trial_ended                | trial_ends_at passed with no active subscription                | upgrade link                                        |
-| payment_receipt            | Invoice marked paid                                             | amount, plan, period covered, M-Pesa receipt number |
-| payment_failed             | M-Pesa/card charge fails                                        | amount, retry link, grace period end date           |
-| subscription_renewing_soon | 3 days before current_period_end, auto-renew on                 | plan, amount, renewal date                          |
-| subscription_canceled      | User cancels                                                    | access end date                                     |
-| bill_due_reminder          | Bill due_date is 3 days away or today, status='upcoming' (cron) | bill name, amount, due date                         |
-| budget_threshold_alert     | A category crosses 80% or 100% of its monthly allocation        | category, spent, allocated, percent                 |
-| member_invited             | Household invite created                                        | inviter name, household name, accept link           |
+| Template | Trigger | Key variables |
+| --- | --- | --- |
+| otp_code | Any OTP request (Section 8) | code, purpose, expires_in_minutes |
+| welcome | Email verified | full_name, household_name |
+| trial_started | Signup complete | trial_ends_at |
+| trial_ending_soon | 3 days before trial_ends_at (cron) | days_left, plan prices |
+| trial_ended | trial_ends_at passed with no active subscription | upgrade link |
+| payment_receipt | Invoice marked paid | amount, plan, period covered, M-Pesa receipt number |
+| payment_failed | M-Pesa/card charge fails | amount, retry link, grace period end date |
+| subscription_renewing_soon | 3 days before current_period_end, auto-renew on | plan, amount, renewal date |
+| subscription_canceled | User cancels | access end date |
+| bill_due_reminder | Bill due_date is 3 days away or today, status='upcoming' (cron) | bill name, amount, due date |
+| budget_threshold_alert | A category crosses 80% or 100% of its monthly allocation | category, spent, allocated, percent |
+| member_invited | Household invite created | inviter name, household name, accept link |
 
 Every email other than OTP and mandatory billing/security notices must respect notification_preferences for that user before being queued.
 
@@ -332,10 +332,10 @@ Every email other than OTP and mandatory billing/security notices must respect n
 
 #### 10.1 Plans
 
-| Plan    | Price     | Billed         |
-| ------- | --------- | -------------- |
-| Monthly | KES 299   | Every 30 days  |
-| Annual  | KES 2,999 | Every 365 days |
+| Plan | Price | Billed |
+| --- | --- | --- |
+| Monthly | KES 299 | Every 30 days |
+| Annual | KES 2,999 | Every 365 days |
 
 #### 10.2 Trial
 
@@ -347,16 +347,16 @@ A cron job emails trial_ending_soon at day 27 and flips status to expired (and e
 
 #### 10.3 Choosing a plan and paying (M-Pesa STK Push)
 
-POST /billing/subscribe { plan_code: 'monthly'|'annual', msisdn: '2547XXXXXXXX' }
--> creates subscriptions.plan_id, creates a 'pending' invoice
--> calls Safaricom Daraja STK Push API (Lipa Na M-Pesa Online) with the amount and msisdn
--> returns 202 with a checkout_request_id for the frontend to poll/display "Check your phone"
+POST /billing/subscribe       { plan_code: 'monthly'|'annual', msisdn: '2547XXXXXXXX' }
+  -> creates subscriptions.plan_id, creates a 'pending' invoice
+  -> calls Safaricom Daraja STK Push API (Lipa Na M-Pesa Online) with the amount and msisdn
+  -> returns 202 with a checkout_request_id for the frontend to poll/display "Check your phone"
 
-POST /billing/mpesa/callback (Safaricom calls this webhook)
--> verify the callback signature/source IP per Daraja docs
--> on success: mark invoice 'paid', set subscriptions.status='active',
-current_period_end = now() + 30d or 365d, send payment_receipt email
--> on failure/cancel: mark invoice 'failed', send payment_failed email, leave status as-is
+POST /billing/mpesa/callback   (Safaricom calls this webhook)
+  -> verify the callback signature/source IP per Daraja docs
+  -> on success: mark invoice 'paid', set subscriptions.status='active',
+     current_period_end = now() + 30d or 365d, send payment_receipt email
+  -> on failure/cancel: mark invoice 'failed', send payment_failed email, leave status as-is
 
 Card payments (optional, for diaspora/non-M-Pesa users) can be added later through a gateway that supports Kenyan cards and recurring tokens, e.g. Flutterwave or Pesapal, following the same invoice/webhook pattern.
 
@@ -372,18 +372,18 @@ cancel_at_period_end lets a user cancel without losing access they already paid 
 
 ### 11. API reference (summary)
 
-| Domain        | Method & path                                                                          | Notes                                       |
-| ------------- | -------------------------------------------------------------------------------------- | ------------------------------------------- |
-| Auth          | POST /auth/signup, /auth/login, /auth/refresh, /auth/logout                            | See Section 8.3 for OTP-related auth routes |
-| Transactions  | GET/POST /transactions, DELETE /transactions/:id                                       | filter query params: type, q, from, to      |
-| Budgets       | GET/POST /budgets, PATCH /budgets/:id                                                  | scoped to period_month                      |
-| Goals         | GET/POST /goals, POST /goals/:id/contribute                                            |                                             |
-| Debts         | GET/POST /debts, POST /debts/:id/repay                                                 |                                             |
-| Bills         | GET/POST /bills, PATCH /bills/:id/pay                                                  |                                             |
-| Household     | GET /household, POST /household/invite, DELETE /household/members/:id                  |                                             |
-| Reports       | GET /reports/summary, GET /reports/export.csv                                          |                                             |
-| Billing       | GET /billing/plans, POST /billing/subscribe, POST /billing/cancel, GET /billing/status |                                             |
-| Notifications | GET/PATCH /notifications/preferences                                                   |                                             |
+| Domain | Method & path | Notes |
+| --- | --- | --- |
+| Auth | POST /auth/signup, /auth/login, /auth/refresh, /auth/logout | See Section 8.3 for OTP-related auth routes |
+| Transactions | GET/POST /transactions, DELETE /transactions/:id | filter query params: type, q, from, to |
+| Budgets | GET/POST /budgets, PATCH /budgets/:id | scoped to period_month |
+| Goals | GET/POST /goals, POST /goals/:id/contribute |  |
+| Debts | GET/POST /debts, POST /debts/:id/repay |  |
+| Bills | GET/POST /bills, PATCH /bills/:id/pay |  |
+| Household | GET /household, POST /household/invite, DELETE /household/members/:id |  |
+| Reports | GET /reports/summary, GET /reports/export.csv |  |
+| Billing | GET /billing/plans, POST /billing/subscribe, POST /billing/cancel, GET /billing/status |  |
+| Notifications | GET/PATCH /notifications/preferences |  |
 
 All list endpoints are paginated (?page=&limit=) and household-scoped automatically from the JWT — clients never pass household_id explicitly.
 
@@ -415,7 +415,7 @@ JWT_ACCESS_SECRET=
 JWT_REFRESH_SECRET=
 EMAIL_PROVIDER_API_KEY=
 EMAIL_FROM_ADDRESS=notifications@famfin.app
-SMS_PROVIDER_API_KEY= # optional, for SMS OTP
+SMS_PROVIDER_API_KEY=            # optional, for SMS OTP
 MPESA_CONSUMER_KEY=
 MPESA_CONSUMER_SECRET=
 MPESA_SHORTCODE=
@@ -442,13 +442,13 @@ Monitoring: structured logging (e.g. pino/winston) shipped to a log aggregator; 
 
 ### 15. Testing plan
 
-| Layer       | What to test                                                                                                                                                                                                                                                  |
-| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Unit        | OTP generation/expiry/attempt-limit logic; subscription state transitions (trialing→active→past_due→expired/canceled); budget percentage calculations; money formatting/rounding                                                                              |
-| Integration | Full signup→OTP verify→login flow; M-Pesa STK Push request + callback handling against Safaricom's sandbox; email queue → provider → notification_log write                                                                                                   |
-| End-to-end  | Signup through trial banner through subscribe-and-pay through renewed access, using the sandbox M-Pesa environment; household invite → accept → role-restricted actions                                                                                       |
-| Security    | Attempt to access another household's data with a valid token for a different household (must be rejected); brute-force an OTP code (must lock out after the attempt limit); replay an old M-Pesa callback payload (must be rejected or treated idempotently) |
-| Load        | Bill-reminder and renewal cron jobs against a household count representative of year-2/year-3 scale, to confirm the scheduler finishes its daily run inside its window                                                                                        |
+| Layer | What to test |
+| --- | --- |
+| Unit | OTP generation/expiry/attempt-limit logic; subscription state transitions (trialing→active→past_due→expired/canceled); budget percentage calculations; money formatting/rounding |
+| Integration | Full signup→OTP verify→login flow; M-Pesa STK Push request + callback handling against Safaricom's sandbox; email queue → provider → notification_log write |
+| End-to-end | Signup through trial banner through subscribe-and-pay through renewed access, using the sandbox M-Pesa environment; household invite → accept → role-restricted actions |
+| Security | Attempt to access another household's data with a valid token for a different household (must be rejected); brute-force an OTP code (must lock out after the attempt limit); replay an old M-Pesa callback payload (must be rejected or treated idempotently) |
+| Load | Bill-reminder and renewal cron jobs against a household count representative of year-2/year-3 scale, to confirm the scheduler finishes its daily run inside its window |
 
 ### 16. Build roadmap (suggested milestones)
 
