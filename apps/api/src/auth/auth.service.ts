@@ -8,6 +8,7 @@ import { CryptoService } from '../common/crypto.service.js';
 import { ApiError } from '../common/errors.js';
 import { PrismaService } from '../common/prisma.service.js';
 import { RateLimitService } from '../common/rate-limit.service.js';
+import { OutboxService } from '../common/outbox.service.js';
 import { trialEnd } from '../entitlement/entitlement.js';
 import { DEFAULT_CATEGORIES, nameKey } from '../finance/defaults.js';
 import type {
@@ -42,6 +43,7 @@ export class AuthService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(RateLimitService) private readonly limits: RateLimitService,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(OutboxService) private readonly outbox: OutboxService,
   ) {}
 
   /** Indistinguishable from a real challenge; used wherever existence must not leak. */
@@ -119,7 +121,7 @@ export class AuthService {
               joinedAt: now,
             },
           });
-          await tx.subscription.create({
+          const subscription = await tx.subscription.create({
             data: {
               householdId,
               status: 'trialing',
@@ -127,6 +129,14 @@ export class AuthService {
               trialEndsAt: trialEnd(now, this.env.TRIAL_LENGTH_DAYS),
               createdAt: now,
             },
+          });
+          await this.outbox.enqueueEmail(tx, {
+            template: 'trial_started',
+            recipientUserId: user.id,
+            householdId,
+            variables: { subscriptionId: subscription.id },
+            dedupeKey: `trial_started:${subscription.id}:${user.id}`,
+            now,
           });
           await tx.category.createMany({
             data: (['expense', 'income'] as const).flatMap((type) =>
@@ -182,9 +192,19 @@ export class AuthService {
       throw new ApiError(422, 'otp_invalid', 'The code is invalid or has expired.');
     }
     if (verified.purpose === 'signup') {
-      await this.prisma.db.user.updateMany({
-        where: { id: user.id, emailVerifiedAt: null },
-        data: { emailVerifiedAt: now },
+      await this.prisma.db.$transaction(async (tx) => {
+        const updated = await tx.user.updateMany({
+          where: { id: user.id, emailVerifiedAt: null },
+          data: { emailVerifiedAt: now },
+        });
+        if (updated.count)
+          await this.outbox.enqueueEmail(tx, {
+            template: 'welcome',
+            recipientUserId: user.id,
+            variables: {},
+            dedupeKey: `welcome:${user.id}`,
+            now,
+          });
       });
       await this.audit.record({
         action: 'auth.email_verified',

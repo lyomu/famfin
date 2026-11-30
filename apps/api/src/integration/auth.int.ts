@@ -88,7 +88,7 @@ describe('signup, verification and trial', () => {
     assert.deepEqual(Object.keys(again.body).sort(), Object.keys(fresh.body).sort());
     // The existing verified account got no new code from the repeat signup.
     const user = await ctx.db.user.findUniqueOrThrow({ where: { email } });
-    assert.equal(await ctx.outboxCount({ recipientUserId: user.id }), 1);
+    assert.equal(await ctx.outboxCount({ recipientUserId: user.id, type: 'email.otp_code' }), 1);
     // And the password of the existing account was not changed by the repeat signup.
     const login = await ctx
       .browser()
@@ -243,7 +243,7 @@ describe('OTP rules', () => {
     assert.notEqual(otp.codeDigest, code);
     assert.match(otp.codeDigest, /^[0-9a-f]{64}$/);
     const ev = await ctx.db.outboxEvent.findFirstOrThrow({
-      where: { recipientUserId: otp.userId },
+      where: { recipientUserId: otp.userId, type: 'email.otp_code' },
     });
     assert.ok(!JSON.stringify(ev.payload).includes(code), 'payload must not contain the code');
     assert.ok(
@@ -266,13 +266,16 @@ describe('OTP send limits', () => {
       const email = uniqueEmail();
       const s = await b.call('POST', '/auth/signup', { body: signupBody(email) });
       const user = await limited.db.user.findUniqueOrThrow({ where: { email } });
-      assert.equal(await limited.outboxCount({ recipientUserId: user.id }), 1);
+      assert.equal(
+        await limited.outboxCount({ recipientUserId: user.id, type: 'email.otp_code' }),
+        1,
+      );
       const r = await b.call('POST', '/auth/otp/resend', {
         body: { challengeId: s.body.challengeId },
       });
       assert.equal(r.status, 202, 'still 202');
       assert.equal(
-        await limited.outboxCount({ recipientUserId: user.id }),
+        await limited.outboxCount({ recipientUserId: user.id, type: 'email.otp_code' }),
         1,
         'cooldown blocked the send',
       );
@@ -293,7 +296,7 @@ describe('OTP send limits', () => {
       }
       const user = await capped.db.user.findUniqueOrThrow({ where: { email } });
       assert.equal(
-        await capped.outboxCount({ recipientUserId: user.id }),
+        await capped.outboxCount({ recipientUserId: user.id, type: 'email.otp_code' }),
         3,
         'max 3 sends per hour',
       );

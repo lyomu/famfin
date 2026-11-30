@@ -15,6 +15,7 @@ import type { FinanceCtx } from '../finance/finance.service.js';
 import { calendarDate, dateString, money, moneyString, nairobiToday } from '../finance/values.js';
 import type { BillQuery, CreateBillDto, PatchBillDto, PayBillDto, ReverseDto } from './dto.js';
 import { billStatus } from './status.js';
+import { NotificationService } from '../notifications/notification.service.js';
 
 @Injectable()
 export class BillsService {
@@ -24,6 +25,7 @@ export class BillsService {
     @Inject(IdempotencyService) private readonly keys: IdempotencyService,
     @Inject(FinanceService) private readonly finance: FinanceService,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(NotificationService) private readonly notifications: NotificationService,
   ) {}
   private include = {
     category: { select: { name: true } },
@@ -295,6 +297,13 @@ export class BillsService {
             transactionId,
           },
         });
+        await this.notifications.budgetCrossing(
+          tx,
+          ctx.householdId,
+          bill.category_id,
+          paidDate,
+          this.clock.now(),
+        );
         await this.audit.record(
           {
             action: 'bill.pay',
@@ -351,6 +360,13 @@ export class BillsService {
             'linked_record_conflict',
             'Linked expense could not be reversed.',
           );
+        await this.notifications.budgetCrossing(
+          tx,
+          ctx.householdId,
+          bill.category_id,
+          payment.paidDate,
+          this.clock.now(),
+        );
         await this.audit.record(
           {
             action: 'bill.reverse',

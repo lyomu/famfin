@@ -8,6 +8,7 @@ import type { Clock } from '../common/clock.js';
 import { ApiError } from '../common/errors.js';
 import { PrismaService } from '../common/prisma.service.js';
 import { IdempotencyService } from '../common/idempotency.service.js';
+import { NotificationService } from '../notifications/notification.service.js';
 import type {
   CreateBudgetDto,
   CreateCategoryDto,
@@ -46,6 +47,7 @@ export class FinanceService {
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(IdempotencyService) private readonly idempotency: IdempotencyService,
+    @Inject(NotificationService) private readonly notifications: NotificationService,
   ) {}
   private canManage(ctx: FinanceCtx) {
     return ctx.role === 'owner' || ctx.role === 'administrator';
@@ -290,6 +292,14 @@ export class FinanceService {
             createdByUserId: ctx.userId,
           },
         });
+        if (row.type === 'expense')
+          await this.notifications.budgetCrossing(
+            tx,
+            ctx.householdId,
+            row.categoryId,
+            row.date,
+            this.clock.now(),
+          );
         await this.audit.record(
           {
             action: 'transaction.create',
@@ -341,6 +351,22 @@ export class FinanceService {
         },
       });
       if (updated.count !== 1) throw missing();
+      if (old.type === 'expense') {
+        await this.notifications.budgetCrossing(
+          tx,
+          ctx.householdId,
+          old.categoryId,
+          old.date,
+          this.clock.now(),
+        );
+        await this.notifications.budgetCrossing(
+          tx,
+          ctx.householdId,
+          dto.categoryId ?? old.categoryId,
+          date ?? old.date,
+          this.clock.now(),
+        );
+      }
       await this.audit.record(
         {
           action: 'transaction.update',
@@ -365,6 +391,14 @@ export class FinanceService {
         data: { deletedAt: this.clock.now(), deletedByUserId: ctx.userId },
       });
       if (deleted.count !== 1) throw missing();
+      if (old.type === 'expense')
+        await this.notifications.budgetCrossing(
+          tx,
+          ctx.householdId,
+          old.categoryId,
+          old.date,
+          this.clock.now(),
+        );
       await this.audit.record(
         {
           action: 'transaction.delete',
@@ -527,6 +561,9 @@ export class FinanceService {
     });
     if (!old) throw missing();
     await this.prisma.db.$transaction(async (tx) => {
+      await tx.budgetAlertState.deleteMany({
+        where: { householdId: ctx.householdId, budgetId: id },
+      });
       await tx.budget.delete({ where: { id } });
       await this.audit.record(
         {

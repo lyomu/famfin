@@ -12,6 +12,7 @@ import { DebtsPage } from './pages/Debts';
 import { BillsPage } from './pages/Bills';
 import { HouseholdPage } from './pages/Household';
 import { ReportsPage } from './pages/Reports';
+import { SettingsPage } from './pages/Settings';
 import { EmptyState, ErrorState, Skeleton, Toast } from './components/ui';
 import { applyTheme, readTheme } from './theme';
 import type { Theme } from './theme';
@@ -294,25 +295,41 @@ function Shell({
   if (!household)
     return (
       <main className="main auth-main">
-        <section className="card">
-          <h1>Select a household</h1>
-          <p className="sub">Accept an invitation to join a household.</p>
-          {user.households.map((h) => (
-            <button key={h.householdId} className="btn" onClick={() => void change(h.householdId)}>
-              {h.name}
+        {location.pathname === '/settings' ? (
+          <SettingsPage
+            hid=""
+            role="viewer"
+            user={user}
+            householdName=""
+            canRename={false}
+            signout={() => void signout()}
+          />
+        ) : (
+          <section className="card">
+            <h1>Select a household</h1>
+            <p className="sub">Accept an invitation to join a household.</p>
+            {user.households.map((h) => (
+              <button
+                key={h.householdId}
+                className="btn"
+                onClick={() => void change(h.householdId)}
+              >
+                {h.name}
+              </button>
+            ))}
+            <Routes>
+              <Route
+                path="/accept-invite"
+                element={<AcceptInvite notify={setToast} onDone={refreshUser} />}
+              />
+            </Routes>
+            <Link to={`/accept-invite${location.search}`}>Accept invitation</Link>
+            <Link to="/settings">Personal settings</Link>
+            <button className="btn secondary" onClick={() => void signout()}>
+              Log out
             </button>
-          ))}
-          <Routes>
-            <Route
-              path="/accept-invite"
-              element={<AcceptInvite notify={setToast} onDone={refreshUser} />}
-            />
-          </Routes>
-          <Link to={`/accept-invite${location.search}`}>Accept invitation</Link>
-          <button className="btn secondary" onClick={() => void signout()}>
-            Log out
-          </button>
-        </section>
+          </section>
+        )}
         <Toast message={toast} />
       </main>
     );
@@ -398,7 +415,8 @@ function Shell({
         {billing.data?.entitlement.status === 'past_due' && (
           <p className="notice">Your household is read-only while payment is overdue.</p>
         )}
-        {['expired', 'canceled'].includes(billing.data?.entitlement.status ?? '') ? (
+        {['expired', 'canceled'].includes(billing.data?.entitlement.status ?? '') &&
+        location.pathname !== '/settings' ? (
           household.role === 'owner' ? (
             <ReportsPage hid={hid} role={household.role} notify={setToast} expired />
           ) : (
@@ -453,13 +471,16 @@ function Shell({
             <Route
               path="/settings"
               element={
-                <section className="card">
-                  <h2>Settings</h2>
-                  <p>
-                    {user.fullName} · {user.email}
-                  </p>
-                  <p>Use the theme toggle in the top bar.</p>
-                </section>
+                <SettingsPage
+                  hid={hid}
+                  role={household.role}
+                  user={user}
+                  householdName={household.name}
+                  canRename={['trialing', 'active'].includes(
+                    billing.data?.entitlement.status ?? '',
+                  )}
+                  signout={() => void signout()}
+                />
               }
             />
             <Route

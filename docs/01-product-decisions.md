@@ -48,4 +48,5 @@ MVP: responsive household web app; email/password and verification; transactions
 | 2026-11-30 | P3-5 | Approved as proposed | Product owner approved in this session (docs/11-phase-3-handover.md section 0): Bill payments are for the full bill amount; one active payment per bill; no partial payments or recurrence in Phase 3. |
 | 2026-11-30 | P3-6 | Approved as proposed | Product owner approved in this session (docs/11-phase-3-handover.md section 0): Exports: transactions CSV for Owner/Administrator; full household JSON for Owner only and available when expired/canceled (D04); both audited with counts only. |
 | 2026-11-30 | P3-7 | Approved as proposed | Product owner approved in this session (docs/11-phase-3-handover.md section 0): Dates follow Phase 2 rules (real dates 2000-01-01 to 2100-12-31, Nairobi today); no future-date restriction. |
+| 2026-12-01 | P4-1 through P4-7 | Approved as proposed | Product owner replied "proceed" to the explicit question asking whether to approve all seven proposed Phase 4 policies in `docs/12-phase-4-handover.md` section 0. |
 | — | D01, D08, D10, D12 | Not yet approved | Remain proposals. D01/D08/D12 needed before Phase 5. |

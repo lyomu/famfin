@@ -1,5 +1,19 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Post, Req } from '@nestjs/common';
-import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Inject,
+  Param,
+  Patch,
+  Post,
+  Req,
+} from '@nestjs/common';
+import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
+import { Transform } from 'class-transformer';
+import { IsString, Length } from 'class-validator';
+import { AuditService } from '../common/audit.service.js';
 import { ChangePasswordDto } from '../auth/dto.js';
 import { AuthService } from '../auth/auth.service.js';
 import { SessionService } from '../auth/session.service.js';
@@ -16,6 +30,21 @@ function auth(req: AppRequest) {
   return req.auth;
 }
 
+class PatchProfileDto {
+  @ApiProperty({ minLength: 1, maxLength: 100 })
+  @Transform(({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value))
+  @IsString()
+  @Length(1, 100)
+  fullName!: string;
+}
+
+class ProfileResponse {
+  @ApiProperty() id!: string;
+  @ApiProperty() email!: string;
+  @ApiProperty() fullName!: string;
+  @ApiProperty({ nullable: true }) emailVerifiedAt!: string | null;
+}
+
 /** Personal profile and security. Authenticated only; available in every subscription state (D04). */
 @ApiTags('users')
 @ApiBearerAuth()
@@ -27,6 +56,7 @@ export class UsersController {
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(AuthService) private readonly authService: AuthService,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(AuditService) private readonly audit: AuditService,
   ) {}
 
   @Get()
@@ -62,6 +92,36 @@ export class UsersController {
       userAgent: s.userAgent,
       current: s.familyId === a.familyId,
     }));
+  }
+
+  @Patch()
+  @ApiOkResponse({ type: ProfileResponse })
+  @ApiOperation({ summary: 'Update your profile name' })
+  async patchProfile(@Body() dto: PatchProfileDto, @Req() req: AppRequest) {
+    const a = auth(req);
+    const user = await this.prisma.db.$transaction(async (tx) => {
+      const updated = await tx.user.update({
+        where: { id: a.userId },
+        data: { fullName: dto.fullName },
+      });
+      await this.audit.record(
+        {
+          action: 'user.profile_update',
+          outcome: 'success',
+          actorUserId: a.userId,
+          requestId: req.id,
+          metadata: { fields: 'fullName' },
+        },
+        tx,
+      );
+      return updated;
+    });
+    return {
+      id: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      emailVerifiedAt: user.emailVerifiedAt?.toISOString() ?? null,
+    };
   }
 
   @Delete('sessions/:id')

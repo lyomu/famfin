@@ -1,7 +1,14 @@
 import { createHmac } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@famfin/db';
-import { maskEmail, renderMemberInvited, renderOtp, unseal } from '@famfin/mail';
+import {
+  maskEmail,
+  renderMemberInvited,
+  renderNotification,
+  renderOtp,
+  unseal,
+} from '@famfin/mail';
 import type { MailProvider, RenderedEmail } from '@famfin/mail';
+import { nairobiDate } from './notifications.js';
 
 export interface DispatchDeps {
   prisma: PrismaClient;
@@ -47,7 +54,7 @@ export async function dispatchOutboxEvent(
       const ev = await tx.outboxEvent.findUniqueOrThrow({ where: { id: eventId } });
       const now = deps.now();
       const payload = ev.payload as PayloadJson;
-      const to = String(payload.to ?? '');
+      let to = String(payload.to ?? '');
 
       const finish = async (
         status: 'sent' | 'failed' | 'expired',
@@ -80,12 +87,14 @@ export async function dispatchOutboxEvent(
       if (ev.expiresAt && ev.expiresAt <= now) {
         return finish('expired', { status: 'skipped', error: 'expired' }, 'expired');
       }
-      if (!ev.secretPayload) {
+      const needsSecret = ev.type === 'email.otp_code' || ev.type === 'email.member_invited';
+      if (needsSecret && !ev.secretPayload) {
         return finish('failed', { status: 'failed', error: 'secret_missing' }, 'failed');
       }
-      let secret: Record<string, string>;
+      let secret: Record<string, string> = {};
       try {
-        secret = unseal<Record<string, string>>(deps.otpHmacSecret, ev.secretPayload, ev.id);
+        if (ev.secretPayload)
+          secret = unseal<Record<string, string>>(deps.otpHmacSecret, ev.secretPayload, ev.id);
       } catch {
         // Poison event (wrong key, tampering, corrupt blob): fail permanently and wipe it so it is
         // never retried forever and cannot starve newer events.
@@ -128,6 +137,119 @@ export async function dispatchOutboxEvent(
           acceptUrl: `${deps.appBaseUrl}/accept-invite?token=${encodeURIComponent(secret.token ?? '')}`,
           expiresInDays: Number(payload.expiresInDays),
         });
+      } else if (ev.type.startsWith('email.') && ev.recipientUserId) {
+        const name = ev.type.slice(6);
+        const user = await tx.user.findUnique({
+          where: { id: ev.recipientUserId },
+          include: { notificationPreferences: true },
+        });
+        if (user?.status === 'active' && !user.emailVerifiedAt && name === 'trial_started') {
+          await tx.outboxEvent.update({
+            where: { id: ev.id },
+            data: { availableAt: new Date(now.getTime() + 60_000) },
+          });
+          return 'retry';
+        }
+        if (!user || user.status !== 'active' || !user.emailVerifiedAt)
+          return finish('expired', { status: 'skipped', error: 'unverified' }, 'skipped');
+        to = user.email;
+        const h = ev.householdId
+          ? await tx.household.findUnique({ where: { id: ev.householdId } })
+          : null;
+        const member = ev.householdId
+          ? await tx.householdMember.findFirst({
+              where: { householdId: ev.householdId, userId: user.id, status: 'active' },
+            })
+          : null;
+        if (ev.householdId && (!h || !member))
+          return finish('expired', { status: 'skipped', error: 'not_member' }, 'skipped');
+        if (
+          (name === 'bill_due_reminder' || name === 'budget_threshold_alert') &&
+          member?.role !== 'owner' &&
+          member?.role !== 'administrator'
+        )
+          return finish('expired', { status: 'skipped', error: 'not_member' }, 'skipped');
+        if (name === 'bill_due_reminder') {
+          if (user.notificationPreferences?.billReminders === false)
+            return finish('expired', { status: 'skipped', error: 'preference_off' }, 'skipped');
+          const bill = await tx.bill.findFirst({
+            where: {
+              id: String(payload.billId),
+              householdId: ev.householdId!,
+              archivedAt: null,
+              payments: { none: { reversedAt: null } },
+            },
+          });
+          if (!bill || bill.dueDate.toISOString().slice(0, 10) !== payload.dueDate)
+            return finish('expired', { status: 'skipped', error: 'bill_inactive' }, 'skipped');
+          const reminderDay = new Date(bill.dueDate);
+          if (payload.window === 'three_days') reminderDay.setUTCDate(reminderDay.getUTCDate() - 3);
+          if (nairobiDate(now) !== reminderDay.toISOString().slice(0, 10))
+            return finish(
+              'expired',
+              { status: 'skipped', error: 'reminder_window_passed' },
+              'skipped',
+            );
+          mail = renderNotification('bill_due_reminder', {
+            name: bill.name,
+            date: String(payload.dueDate),
+          });
+        } else if (name === 'budget_threshold_alert') {
+          if (user.notificationPreferences?.budgetAlerts === false)
+            return finish('expired', { status: 'skipped', error: 'preference_off' }, 'skipped');
+          const budget = await tx.budget.findFirst({
+            where: { id: String(payload.budgetId), householdId: ev.householdId! },
+            include: { category: true },
+          });
+          if (!budget || budget.allocated.lte(0))
+            return finish('expired', { status: 'skipped', error: 'budget_inactive' }, 'skipped');
+          const month = String(payload.month);
+          const next = new Date(`${month}T00:00:00.000Z`);
+          next.setUTCMonth(next.getUTCMonth() + 1);
+          const spent = await tx.transaction.aggregate({
+            where: {
+              householdId: ev.householdId!,
+              categoryId: budget.categoryId,
+              type: 'expense',
+              deletedAt: null,
+              date: { gte: budget.periodMonth, lt: next },
+            },
+            _sum: { amount: true },
+          });
+          if (!spent._sum.amount?.mul(100).gte(budget.allocated.mul(Number(payload.threshold))))
+            return finish(
+              'expired',
+              { status: 'skipped', error: 'budget_below_threshold' },
+              'skipped',
+            );
+          mail = renderNotification('budget_threshold_alert', {
+            category: budget.category.name,
+            threshold: String(payload.threshold),
+            month: String(payload.month),
+          });
+        } else if (
+          name === 'trial_started' ||
+          name === 'trial_ending_soon' ||
+          name === 'trial_ended'
+        ) {
+          const subscription = await tx.subscription.findFirst({
+            where: { id: String(payload.subscriptionId), householdId: ev.householdId! },
+          });
+          if (
+            !subscription ||
+            h?.ownerUserId !== user.id ||
+            subscription.status !== 'trialing' ||
+            (name === 'trial_ended' && subscription.trialEndsAt > now)
+          )
+            return finish('expired', { status: 'skipped', error: 'trial_inactive' }, 'skipped');
+          mail = renderNotification(name, {
+            date: subscription.trialEndsAt.toISOString().slice(0, 10),
+          });
+        } else if (name === 'welcome') {
+          mail = renderNotification('welcome', { name: user.fullName });
+        } else {
+          return finish('failed', { status: 'failed', error: 'unknown_type' }, 'failed');
+        }
       } else {
         return finish('failed', { status: 'failed', error: 'unknown_type' }, 'failed');
       }
@@ -174,11 +296,23 @@ export async function dispatchOutboxEvent(
 
 /** Ids of events that are due. Used by the poller to enqueue BullMQ jobs (jobId = event id). */
 export async function dueEventIds(prisma: PrismaClient, now: Date, limit = 50): Promise<string[]> {
-  const rows = await prisma.outboxEvent.findMany({
-    where: { status: 'pending', availableAt: { lte: now } },
-    orderBy: { availableAt: 'asc' },
-    take: limit,
+  const otp = await prisma.outboxEvent.findMany({
+    where: {
+      status: 'pending',
+      type: 'email.otp_code',
+      availableAt: { lte: now },
+      expiresAt: { gt: now },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: Math.min(25, limit),
     select: { id: true },
   });
-  return rows.map((r) => r.id);
+  const ids = otp.map((r) => r.id);
+  const rest = await prisma.outboxEvent.findMany({
+    where: { status: 'pending', availableAt: { lte: now }, id: { notIn: ids } },
+    orderBy: { availableAt: 'asc' },
+    take: limit - ids.length,
+    select: { id: true },
+  });
+  return ids.concat(rest.map((r) => r.id));
 }

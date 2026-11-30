@@ -40,6 +40,8 @@ import { BillsController } from './bills/bills.controller.js';
 import { BillsService } from './bills/bills.service.js';
 import { ReportsController } from './reports/reports.controller.js';
 import { ReportsService } from './reports/reports.service.js';
+import { PreferencesController } from './notifications/preferences.controller.js';
+import { NotificationService } from './notifications/notification.service.js';
 
 export interface AppOverrides {
   clock?: Clock;
@@ -61,6 +63,7 @@ export class AppModule {
         TransactionsController,
         BudgetsController,
         ReportsController,
+        PreferencesController,
         GoalsController,
         DebtsController,
         BillsController,
@@ -75,6 +78,7 @@ export class AppModule {
         AuditService,
         IdempotencyService,
         OutboxService,
+        NotificationService,
         TokenService,
         SessionService,
         OtpService,

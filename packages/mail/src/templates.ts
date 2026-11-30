@@ -1,4 +1,12 @@
-export type TemplateName = 'otp_code' | 'member_invited';
+export type TemplateName =
+  | 'otp_code'
+  | 'member_invited'
+  | 'welcome'
+  | 'trial_started'
+  | 'trial_ending_soon'
+  | 'trial_ended'
+  | 'bill_due_reminder'
+  | 'budget_threshold_alert';
 
 export interface OtpCodeVars {
   code: string;
@@ -41,6 +49,44 @@ export function renderMemberInvited(v: MemberInvitedVars): RenderedEmail {
       `Accept the invitation: ${v.acceptUrl}\n\n` +
       `The link expires in ${v.expiresInDays} days. Sign in (or create an account) with this email address to accept.\n`,
   };
+}
+
+export function renderNotification(
+  name: Exclude<TemplateName, 'otp_code' | 'member_invited'>,
+  v: Record<string, string>,
+): RenderedEmail {
+  switch (name) {
+    case 'welcome':
+      return {
+        subject: 'Welcome to FamFin',
+        text: `Welcome, ${v.name}. Your FamFin account is ready.\n`,
+      };
+    case 'trial_started':
+      return {
+        subject: 'Your FamFin trial has started',
+        text: `Your household trial has started. It ends on ${v.date}.\n`,
+      };
+    case 'trial_ending_soon':
+      return {
+        subject: 'Your FamFin trial ends soon',
+        text: `Your household trial ends on ${v.date}.\n`,
+      };
+    case 'trial_ended':
+      return {
+        subject: 'Your FamFin trial has ended',
+        text: 'Your household trial has ended. The owner can review subscription options when billing is available.\n',
+      };
+    case 'bill_due_reminder':
+      return {
+        subject: 'FamFin bill reminder',
+        text: `Your household bill "${v.name}" is due ${v.date}. Recorded payments in FamFin do not send money.\n`,
+      };
+    case 'budget_threshold_alert':
+      return {
+        subject: 'FamFin budget alert',
+        text: `Your household budget for ${v.category} reached ${v.threshold}% of its allocation in ${v.month}.\n`,
+      };
+  }
 }
 
 /** a***@example.com style masking for logs. */

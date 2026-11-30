@@ -14,6 +14,7 @@ import { FinanceService } from '../finance/finance.service.js';
 import type { FinanceCtx } from '../finance/finance.service.js';
 import { calendarDate, dateString, money, moneyString, nairobiToday } from '../finance/values.js';
 import type { CreateDebtDto, DebtQuery, PatchDebtDto, RepayDto, ReverseDto } from './dto.js';
+import { NotificationService } from '../notifications/notification.service.js';
 
 @Injectable()
 export class DebtsService {
@@ -23,6 +24,7 @@ export class DebtsService {
     @Inject(IdempotencyService) private readonly keys: IdempotencyService,
     @Inject(FinanceService) private readonly finance: FinanceService,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(NotificationService) private readonly notifications: NotificationService,
   ) {}
   private output(row: Debt) {
     return {
@@ -288,6 +290,13 @@ export class DebtsService {
             transactionId,
           },
         });
+        await this.notifications.budgetCrossing(
+          tx,
+          ctx.householdId,
+          dto.categoryId,
+          date,
+          this.clock.now(),
+        );
         await this.refreshBalance(tx, ctx, id);
         await this.audit.record(
           {
@@ -347,6 +356,18 @@ export class DebtsService {
             409,
             'linked_record_conflict',
             'Linked expense could not be reversed.',
+          );
+        const linked = await tx.transaction.findFirst({
+          where: { id: entry.transactionId, householdId: ctx.householdId },
+          select: { categoryId: true },
+        });
+        if (linked)
+          await this.notifications.budgetCrossing(
+            tx,
+            ctx.householdId,
+            linked.categoryId,
+            entry.date,
+            this.clock.now(),
           );
         await this.refreshBalance(tx, ctx, id);
         await this.audit.record(

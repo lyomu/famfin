@@ -77,6 +77,7 @@ model User {
   billsCreated Bill[] @relation("BillCreator")
   billPayments BillPayment[] @relation("BillPaymentActor")
   billReversals BillPayment[] @relation("BillPaymentReverser")
+  notificationPreferences NotificationPreferences?
 
   @@map("users")
 }
@@ -104,6 +105,7 @@ model Household {
   debtRepayments DebtRepayment[]
   bills Bill[]
   billPayments BillPayment[]
+  budgetAlertStates BudgetAlertState[]
 
   @@map("households")
 }
@@ -280,6 +282,31 @@ model NotificationLog {
   @@map("notification_log")
 }
 
+model NotificationPreferences {
+  userId String @id @map("user_id") @db.Uuid
+  billReminders Boolean @default(true) @map("bill_reminders")
+  budgetAlerts Boolean @default(true) @map("budget_alerts")
+  billingEmails Boolean @default(true) @map("billing_emails")
+  productUpdates Boolean @default(false) @map("product_updates")
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  @@map("notification_preferences")
+}
+
+model BudgetAlertState {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  householdId String @map("household_id") @db.Uuid
+  budgetId String @map("budget_id") @db.Uuid
+  periodMonth DateTime @map("period_month") @db.Date
+  threshold Int
+  notifiedAt DateTime @map("notified_at") @db.Timestamptz(6)
+  household Household @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  budget Budget @relation(fields: [householdId, budgetId], references: [householdId, id], onDelete: Restrict)
+  @@unique([budgetId, periodMonth, threshold])
+  @@index([householdId, periodMonth])
+  @@map("budget_alert_state")
+}
+
 model Category {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   householdId String @map("household_id") @db.Uuid
@@ -340,7 +367,9 @@ model Budget {
   household Household @relation(fields: [householdId], references: [id])
   category Category @relation(fields: [householdId, categoryId, categoryType], references: [householdId, id, type])
   createdBy User @relation(fields: [createdByUserId], references: [id])
+  alertStates BudgetAlertState[]
   @@unique([householdId, categoryId, periodMonth])
+  @@unique([householdId, id])
   @@index([householdId, periodMonth])
   @@map("budgets")
 }

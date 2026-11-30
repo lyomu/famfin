@@ -5,6 +5,7 @@ import { createPrisma } from '@famfin/db';
 import { SmtpLocalProvider } from '@famfin/mail';
 import { dispatchOutboxEvent, dueEventIds } from './dispatch.js';
 import { handleSystemJob, SYSTEM_QUEUE } from './system-queue.js';
+import { sweepBills, sweepBudgets, sweepTrials, systemWorkerClock } from './notifications.js';
 
 const OUTBOX_QUEUE = 'outbox';
 const POLL_MS = 2000;
@@ -27,10 +28,35 @@ const provider =
 // BullMQ requires maxRetriesPerRequest: null on worker connections.
 const connection = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
 const prefix = env.REDIS_KEY_PREFIX + 'bull';
-const systemWorker = new Worker(SYSTEM_QUEUE, async (job) => handleSystemJob(job), {
-  connection,
-  prefix,
-});
+const systemQueue = new Queue(SYSTEM_QUEUE, { connection, prefix });
+await systemQueue.upsertJobScheduler(
+  'trial-daily',
+  { pattern: '0 0 6 * * *', tz: 'Africa/Nairobi' },
+  { name: 'trial-daily', data: {} },
+);
+await systemQueue.upsertJobScheduler(
+  'bill-daily',
+  { pattern: '0 5 6 * * *', tz: 'Africa/Nairobi' },
+  { name: 'bill-daily', data: {} },
+);
+await systemQueue.upsertJobScheduler(
+  'budget-daily',
+  { pattern: '0 10 6 * * *', tz: 'Africa/Nairobi' },
+  { name: 'budget-daily', data: {} },
+);
+const systemWorker = new Worker(
+  SYSTEM_QUEUE,
+  async (job) => {
+    if (job.name === 'trial-daily') return sweepTrials(prisma, systemWorkerClock);
+    if (job.name === 'bill-daily') return sweepBills(prisma, systemWorkerClock);
+    if (job.name === 'budget-daily') return sweepBudgets(prisma, systemWorkerClock);
+    return handleSystemJob(job);
+  },
+  {
+    connection,
+    prefix,
+  },
+);
 const outboxQueue = new Queue(OUTBOX_QUEUE, { connection, prefix });
 
 const outboxWorker = new Worker(
@@ -85,7 +111,12 @@ console.log(
 
 async function shutdown(): Promise<void> {
   clearInterval(timer);
-  await Promise.all([systemWorker.close(), outboxWorker.close(), outboxQueue.close()]);
+  await Promise.all([
+    systemWorker.close(),
+    outboxWorker.close(),
+    outboxQueue.close(),
+    systemQueue.close(),
+  ]);
   await prisma.$disconnect();
   connection.disconnect();
   process.exit(0);
