@@ -17,6 +17,10 @@ export class FakeClock implements Clock {
   now(): Date {
     return new Date(this.t);
   }
+  /** Jump to an absolute instant (boundary tests). */
+  set(iso: string): void {
+    this.t = new Date(iso).getTime();
+  }
   advance(ms: number): void {
     this.t += ms;
   }

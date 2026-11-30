@@ -36,4 +36,7 @@ MVP: responsive household web app; email/password and verification; transactions
 | 2026-11-30 | D03 | Approved as proposed | Same. |
 | 2026-11-30 | D04 | Approved as proposed | Same. |
 | 2026-11-30 | D11 | Approved as proposed | Same. Phase 1 implements email-change/phone flows only to the extent listed in docs/08-phase-1-report.md; remainder deferred explicitly. |
-| — | D01, D05–D10, D12 | Not yet approved | Remain proposals. D05 needed before Phase 2; D01/D08/D12 before Phase 5. |
+| 2026-11-30 | D05 | Approved as proposed | Product owner explicitly approved for Phase 2 in this session; Contributor may edit/delete only own unlinked transactions. |
+| 2026-11-30 | D07 | Approved as proposed | Product owner explicitly approved for Phase 2 in this session; budget alerts remain Phase 4. |
+| 2026-11-30 | Prototype deviations (docs/06 §3) | Approved as proposed | Product owner explicitly approved all seven deviations listed in docs/09-phase-2-handover.md §0. |
+| — | D01, D06, D08–D10, D12 | Not yet approved | Remain proposals. D01/D08/D12 needed before Phase 5. |

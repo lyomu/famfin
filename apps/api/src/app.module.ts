@@ -25,6 +25,13 @@ import { HealthService } from './health/health.service.js';
 import { HouseholdController, HouseholdsController } from './households/households.controller.js';
 import { HouseholdsService } from './households/households.service.js';
 import { UsersController } from './users/users.controller.js';
+import {
+  CategoriesController,
+  TransactionsController,
+  BudgetsController,
+  ReportsController,
+} from './finance/finance.controller.js';
+import { FinanceService } from './finance/finance.service.js';
 
 export interface AppOverrides {
   clock?: Clock;
@@ -42,6 +49,10 @@ export class AppModule {
         HouseholdsController,
         HouseholdController,
         BillingController,
+        CategoriesController,
+        TransactionsController,
+        BudgetsController,
+        ReportsController,
       ],
       providers: [
         { provide: ENV, useValue: env },
@@ -59,6 +70,7 @@ export class AppModule {
         EntitlementService,
         HouseholdsService,
         HealthService,
+        FinanceService,
         { provide: APP_FILTER, useClass: AllExceptionsFilter },
         // Order matters: throttle → authenticate → tenant/role/entitlement. Deny by default.
         { provide: APP_GUARD, useClass: ThrottleGuard },

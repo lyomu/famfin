@@ -1,68 +1,529 @@
-import { useQuery } from '@tanstack/react-query';
-import { useState } from 'react';
-import { fetchReadiness } from './api/health';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { BrowserRouter, Link, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
+import { login, signup, verify, resend, forgot, reset } from './api/auth';
+import { errorText, logout, refresh, setSignedOutHandler } from './api/client';
+import { billingStatus } from './api/billing';
+import { acceptInvite, me, switchHousehold } from './api/households';
+import { Dashboard, BudgetsPage, TransactionsPage } from './pages';
+import { EmptyState, ErrorState, Skeleton, Toast } from './components/ui';
 import { applyTheme, readTheme } from './theme';
 import type { Theme } from './theme';
 
-/**
- * Phase 0 shell. Feature screens (dashboard, transactions, ...) are NOT implemented yet and are
- * deliberately absent: no fake data, no non-functional controls. Phase 2 ports the prototype
- * layout/components onto the real API.
- */
-export function App() {
-  const [theme, setTheme] = useState<Theme>(readTheme);
-  const ready = useQuery({ queryKey: ['health', 'ready'], queryFn: fetchReadiness, retry: false });
-
+function Auth({ onReady }: { onReady: () => void }) {
+  const [mode, setMode] = useState<'login' | 'signup' | 'verify' | 'forgot' | 'reset'>('login');
+  const [email, setEmail] = useState(''),
+    [password, setPassword] = useState(''),
+    [fullName, setFullName] = useState(''),
+    [householdName, setHouseholdName] = useState(''),
+    [code, setCode] = useState(''),
+    [challenge, setChallenge] = useState(''),
+    [error, setError] = useState(''),
+    [info, setInfo] = useState(''),
+    [busy, setBusy] = useState(false),
+    [resendAt, setResendAt] = useState(0);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (!resendAt) return;
+    const timer = setTimeout(() => tick((value) => value + 1), Math.max(0, resendAt - Date.now()));
+    return () => clearTimeout(timer);
+  }, [resendAt]);
+  const invite = new URLSearchParams(location.search).get('token') ?? undefined;
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      if (mode === 'signup') {
+        const result = await signup({
+          email,
+          password,
+          fullName,
+          ...(invite ? { inviteToken: invite } : { householdName }),
+        });
+        setChallenge(result.challengeId);
+        setMode('verify');
+        setResendAt(Date.now() + 60000);
+      } else if (mode === 'login') {
+        const result = await login({ email, password });
+        if (result.status === 'authenticated') onReady();
+        else {
+          setChallenge(result.challengeId);
+          setMode('verify');
+          setResendAt(Date.now() + 60000);
+        }
+      } else if (mode === 'verify') {
+        await verify(challenge, code);
+        onReady();
+      } else if (mode === 'forgot') {
+        const result = await forgot(email);
+        setChallenge(result.challengeId);
+        setMode('reset');
+      } else {
+        await reset(challenge, code, password);
+        setMode('login');
+        setCode('');
+        setPassword('');
+        setInfo('Password updated. Log in with your new password.');
+      }
+    } catch (e) {
+      setError(errorText(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <main className="main auth-main">
+      <section className="card auth-card">
+        <div className="brand">
+          <span className="logo">F</span> FamFin
+        </div>
+        <h1>
+          {mode === 'signup'
+            ? 'Create your household'
+            : mode === 'verify'
+              ? 'Verify your code'
+              : mode === 'forgot'
+                ? 'Forgot password'
+                : mode === 'reset'
+                  ? 'Reset password'
+                  : 'Welcome back'}
+        </h1>
+        {invite && (
+          <p className="notice">You have an invitation. Sign up or log in to accept it.</p>
+        )}
+        <form onSubmit={(e) => void submit(e)} className="auth-form">
+          {['signup', 'login', 'forgot'].includes(mode) && (
+            <div className="field">
+              <label htmlFor="email">Email</label>
+              <input
+                id="email"
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                required
+              />
+            </div>
+          )}
+          {mode === 'signup' && (
+            <>
+              <div className="field">
+                <label htmlFor="fullName">Full name</label>
+                <input
+                  id="fullName"
+                  value={fullName}
+                  onChange={(e) => setFullName(e.target.value)}
+                  required
+                />
+              </div>
+              {!invite && (
+                <div className="field">
+                  <label htmlFor="householdName">Household name</label>
+                  <input
+                    id="householdName"
+                    value={householdName}
+                    onChange={(e) => setHouseholdName(e.target.value)}
+                    required
+                  />
+                </div>
+              )}
+            </>
+          )}
+          {['signup', 'login', 'reset'].includes(mode) && (
+            <div className="field">
+              <label htmlFor="password">{mode === 'reset' ? 'New password' : 'Password'}</label>
+              <input
+                id="password"
+                type="password"
+                minLength={mode === 'login' ? 1 : 10}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+              />
+            </div>
+          )}
+          {['verify', 'reset'].includes(mode) && (
+            <div className="field">
+              <label htmlFor="code">6-digit email code</label>
+              <input
+                id="code"
+                inputMode="numeric"
+                pattern="[0-9]{6}"
+                maxLength={6}
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+                required
+              />
+            </div>
+          )}
+          {info && !error && (
+            <p role="status" className="notice">
+              {info}
+            </p>
+          )}
+          {error && (
+            <p role="alert" className="negative">
+              {error}
+            </p>
+          )}
+          <button className="btn" disabled={busy}>
+            {busy
+              ? 'Please wait…'
+              : mode === 'signup'
+                ? 'Create account'
+                : mode === 'verify'
+                  ? 'Verify'
+                  : mode === 'forgot'
+                    ? 'Request code'
+                    : mode === 'reset'
+                      ? 'Reset password'
+                      : 'Log in'}
+          </button>
+        </form>
+        {mode === 'verify' && (
+          <button
+            className="btn secondary small"
+            disabled={Date.now() < resendAt}
+            onClick={() => {
+              void resend(challenge)
+                .then(() => setResendAt(Date.now() + 60000))
+                .catch((e) => setError(errorText(e)));
+            }}
+          >
+            Resend code
+          </button>
+        )}
+        <p className="sub">
+          {mode !== 'login' && (
+            <button className="text-button" onClick={() => setMode('login')}>
+              Log in
+            </button>
+          )}{' '}
+          {mode !== 'signup' && (
+            <button className="text-button" onClick={() => setMode('signup')}>
+              Sign up
+            </button>
+          )}{' '}
+          {mode === 'login' && (
+            <button className="text-button" onClick={() => setMode('forgot')}>
+              Forgot password?
+            </button>
+          )}
+        </p>
+      </section>
+    </main>
+  );
+}
+const nav = [
+  ['/', 'Overview', '◫'],
+  ['/transactions', 'Transactions', '⇄'],
+  ['/budgets', 'Budgets', '▤'],
+  ['/goals', 'Savings goals', '◎'],
+  ['/debts', 'Loans & debts', '▣'],
+  ['/bills', 'Bills & reminders', '◷'],
+  ['/household', 'Household', '⌂'],
+  ['/reports', 'Reports', '▥'],
+  ['/settings', 'Settings', '⚙'],
+] as const;
+function Shell({
+  user,
+  refreshUser,
+}: {
+  user: Awaited<ReturnType<typeof me>>;
+  refreshUser: () => void;
+}) {
+  const qc = useQueryClient(),
+    navigate = useNavigate();
+  const [theme, setTheme] = useState<Theme>(readTheme),
+    [toast, setToast] = useState('');
+  const household = user.households.find((h) => h.active);
+  const hid = household?.householdId ?? '';
+  const billing = useQuery({
+    queryKey: ['billing', hid],
+    queryFn: billingStatus,
+    enabled: !!hid,
+    retry: false,
+  });
+  useEffect(() => {
+    if (!toast) return;
+    const t = setTimeout(() => setToast(''), 4000);
+    return () => clearTimeout(t);
+  }, [toast]);
+  useEffect(() => {
+    const t = setInterval(
+      () => {
+        void refresh();
+      },
+      10 * 60 * 1000,
+    );
+    return () => clearInterval(t);
+  }, []);
+  async function change(id: string) {
+    try {
+      await switchHousehold(id);
+      // Drop every cached finance result of the previous household, but keep the observed ['me']
+      // query (clear() would detach the mounted component from it and leave the UI on the old role).
+      qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
+      await qc.invalidateQueries({ queryKey: ['me'] });
+      navigate('/');
+    } catch (e) {
+      setToast(errorText(e));
+    }
+  }
+  async function signout() {
+    try {
+      await logout();
+    } finally {
+      qc.clear();
+      navigate('/');
+    }
+  }
   const toggle = () => {
-    const next: Theme = theme === 'dark' ? 'light' : 'dark';
+    const next = theme === 'dark' ? 'light' : 'dark';
     applyTheme(next);
     setTheme(next);
   };
-
-  return (
-    <main className="main" style={{ marginLeft: 0, width: '100%', maxWidth: 720 }}>
-      <header className="topbar">
-        <div>
-          <div className="eyebrow">Phase 0 · scaffold</div>
-          <h1>FamFin</h1>
-        </div>
-        <button className="theme-toggle" type="button" onClick={toggle}>
-          <span aria-hidden="true">{theme === 'dark' ? '☀' : '☾'}</span>
-          <span className="theme-label">{theme === 'dark' ? 'Light mode' : 'Dark mode'}</span>
-        </button>
-      </header>
-      <section className="card" aria-live="polite">
-        <h2>Backend status</h2>
-        {ready.isPending && <p className="sub">Checking…</p>}
-        {ready.isError && (
-          <p className="negative" role="alert">
-            API unreachable.{' '}
-            <button
-              className="btn secondary small"
-              type="button"
-              onClick={() => void ready.refetch()}
-            >
-              Retry
+  if (!household)
+    return (
+      <main className="main auth-main">
+        <section className="card">
+          <h1>Select a household</h1>
+          <p className="sub">Accept an invitation to join a household.</p>
+          {user.households.map((h) => (
+            <button key={h.householdId} className="btn" onClick={() => void change(h.householdId)}>
+              {h.name}
             </button>
+          ))}
+          <Routes>
+            <Route
+              path="/accept-invite"
+              element={<AcceptInvite notify={setToast} onDone={refreshUser} />}
+            />
+          </Routes>
+          <Link to={`/accept-invite${location.search}`}>Accept invitation</Link>
+          <button className="btn secondary" onClick={() => void signout()}>
+            Log out
+          </button>
+        </section>
+        <Toast message={toast} />
+      </main>
+    );
+  return (
+    <div className="app">
+      <aside className="sidebar">
+        <div className="brand">
+          <span className="logo">F</span>
+          <span className="brandname">FamFin</span>
+        </div>
+        <div className="navlabel">Workspace</div>
+        <nav className="nav" aria-label="Main navigation">
+          {nav.map(([path, label, icon], i) => (
+            <div key={path}>
+              {i === 8 && <div className="navlabel">Preferences</div>}
+              <NavLink
+                to={path}
+                end={path === '/'}
+                className={({ isActive }) => (isActive ? 'active' : '')}
+                aria-label={label}
+              >
+                <span className="ico" aria-hidden="true">
+                  {icon}
+                </span>
+                <span className="navtext">{label}</span>
+              </NavLink>
+            </div>
+          ))}
+        </nav>
+        <div className="sidebottom">
+          {household.name}
+          <br />
+          {household.role}
+        </div>
+      </aside>
+      <main className="main">
+        <header className="topbar">
+          <div>
+            <div className="eyebrow">{household.name}</div>
+            <p className="appname">FamFin</p>
+          </div>
+          <div className="topright">
+            <label className="sr-only" htmlFor="household-switch">
+              Household
+            </label>
+            <select
+              id="household-switch"
+              className="select"
+              value={hid}
+              onChange={(e) => void change(e.target.value)}
+            >
+              {user.households.map((h) => (
+                <option value={h.householdId} key={h.householdId}>
+                  {h.name}
+                </option>
+              ))}
+            </select>
+            <button className="theme-toggle" aria-label="Toggle theme" onClick={toggle}>
+              {theme === 'dark' ? '☀' : '☾'}
+            </button>
+            <span className="avatar" aria-label={user.fullName}>
+              {user.fullName
+                .split(/\s+/)
+                .map((x) => x[0])
+                .slice(0, 2)
+                .join('')
+                .toUpperCase()}
+            </span>
+            <button className="btn secondary small" onClick={() => void signout()}>
+              Log out
+            </button>
+          </div>
+        </header>
+        {billing.data?.entitlement.status === 'trialing' && (
+          <p className="notice">
+            Trial active
+            {billing.data.entitlement.trialEndsAt
+              ? ` until ${billing.data.entitlement.trialEndsAt.slice(0, 10)}`
+              : ''}
+            .
           </p>
         )}
-        {ready.data && (
-          <ul>
-            <li>
-              PostgreSQL:{' '}
-              <span className={`pill ${ready.data.dependencies.postgres.ok ? 'green' : 'red'}`}>
-                {ready.data.dependencies.postgres.ok ? 'ok' : 'down'}
-              </span>
-            </li>
-            <li>
-              Redis:{' '}
-              <span className={`pill ${ready.data.dependencies.redis.ok ? 'green' : 'red'}`}>
-                {ready.data.dependencies.redis.ok ? 'ok' : 'down'}
-              </span>
-            </li>
-          </ul>
+        {billing.data?.entitlement.status === 'past_due' && (
+          <p className="notice">Your household is read-only while payment is overdue.</p>
         )}
-      </section>
-    </main>
+        {['expired', 'canceled'].includes(billing.data?.entitlement.status ?? '') ? (
+          <section className="card">
+            <h2>Trial ended</h2>
+            <p>The household owner will be able to subscribe in a later release.</p>
+          </section>
+        ) : (
+          <Routes>
+            <Route
+              path="/"
+              element={<Dashboard hid={hid} role={household.role} notify={setToast} />}
+            />
+            <Route
+              path="/transactions"
+              element={<TransactionsPage hid={hid} role={household.role} notify={setToast} />}
+            />
+            <Route
+              path="/budgets"
+              element={<BudgetsPage hid={hid} role={household.role} notify={setToast} />}
+            />
+            <Route
+              path="/accept-invite"
+              element={<AcceptInvite notify={setToast} onDone={refreshUser} />}
+            />
+            <Route
+              path="/settings"
+              element={
+                <section className="card">
+                  <h2>Settings</h2>
+                  <p>
+                    {user.fullName} · {user.email}
+                  </p>
+                  <p>Use the theme toggle in the top bar.</p>
+                </section>
+              }
+            />
+            <Route
+              path="*"
+              element={
+                <section className="card">
+                  <h2>Available in a later release</h2>
+                  <EmptyState>This area is being built.</EmptyState>
+                </section>
+              }
+            />
+          </Routes>
+        )}
+      </main>
+      <Toast message={toast} />
+    </div>
+  );
+}
+function AcceptInvite({ notify, onDone }: { notify: (s: string) => void; onDone: () => void }) {
+  const navigate = useNavigate();
+  const token = new URLSearchParams(location.search).get('token');
+  return (
+    <section className="card">
+      <h2>Accept invitation</h2>
+      {!token ? (
+        <p>Open the invitation link from your email.</p>
+      ) : (
+        <button
+          className="btn"
+          onClick={() =>
+            void acceptInvite(token)
+              .then(() => {
+                notify('Invitation accepted');
+                onDone();
+                navigate('/');
+              })
+              .catch((e) => notify(errorText(e)))
+          }
+        >
+          Accept invitation
+        </button>
+      )}
+    </section>
+  );
+}
+function Root() {
+  const [ready, setReady] = useState(false),
+    [signedIn, setSignedIn] = useState(false);
+  const qc = useQueryClient();
+  useEffect(() => {
+    setSignedOutHandler(() => {
+      setSignedIn(false);
+      qc.clear();
+    });
+    void refresh().then((ok) => {
+      setSignedIn(ok);
+      setReady(true);
+    });
+  }, [qc]);
+  const user = useQuery({ queryKey: ['me'], queryFn: me, enabled: signedIn, retry: false });
+  if (!ready)
+    return (
+      <main className="main auth-main">
+        <Skeleton />
+      </main>
+    );
+  if (!signedIn)
+    return (
+      <Auth
+        onReady={() => {
+          setSignedIn(true);
+          void qc.invalidateQueries();
+        }}
+      />
+    );
+  if (user.isPending)
+    return (
+      <main className="main auth-main">
+        <Skeleton />
+      </main>
+    );
+  if (user.isError)
+    return (
+      <main className="main auth-main">
+        <ErrorState error={user.error} retry={() => void user.refetch()} />
+      </main>
+    );
+  return (
+    <Shell
+      user={user.data}
+      refreshUser={() => {
+        void qc.invalidateQueries({ queryKey: ['me'] });
+      }}
+    />
+  );
+}
+export function App() {
+  return (
+    <BrowserRouter>
+      <Root />
+    </BrowserRouter>
   );
 }

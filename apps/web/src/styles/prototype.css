@@ -938,9 +938,119 @@ html[data-theme='dark'] .stats .card:after {
   background: #223543;
 }
 html[data-theme='dark'] .staticon,
-.ticon {
+html[data-theme='dark'] .ticon {
   background: #263b49;
   color: #b8dced;
+}
+
+/* Phase 2 keeps the prototype nav layout while using links for real routes. */
+.nav a {
+  border: 0;
+  background: transparent;
+  width: 100%;
+  padding: 11px;
+  border-radius: 9px;
+  text-align: left;
+  color: #5d6b75;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin: 2px 0;
+  text-decoration: none;
+}
+.nav a:hover,
+.nav a.active {
+  background: #eaf3f7;
+  color: var(--navy);
+  font-weight: 700;
+}
+html[data-theme='dark'] .nav a {
+  color: var(--muted);
+}
+html[data-theme='dark'] .nav a:hover,
+html[data-theme='dark'] .nav a.active {
+  background: #263e4e;
+  color: #b8dced;
+  box-shadow: inset 3px 0 #66a9ca;
+}
+.auth-main {
+  margin: 0 auto;
+  width: 100%;
+  max-width: 560px;
+  padding-top: 8vh;
+}
+.auth-card .brand {
+  padding-left: 0;
+}
+.auth-form {
+  display: grid;
+  gap: 12px;
+  margin: 20px 0;
+}
+.text-button {
+  border: 0;
+  background: none;
+  color: var(--navy);
+  padding: 5px;
+  text-decoration: underline;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+.filters {
+  flex-wrap: wrap;
+  margin-bottom: 15px;
+}
+.income-bar,
+.income-dot {
+  background: #c9dfe8;
+}
+.expense-bar,
+.expense-dot {
+  background: var(--navy);
+}
+.barcol {
+  flex-direction: row;
+  align-items: end;
+  position: relative;
+  padding-bottom: 22px;
+}
+.barcol .bar {
+  width: 35%;
+  min-height: 1px;
+}
+.barcol span {
+  position: absolute;
+  bottom: 0;
+}
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--green);
+  outline-offset: 2px;
+}
+@media (max-width: 720px) {
+  .nav a {
+    justify-content: center;
+    padding: 12px 5px;
+  }
+  .nav a .navtext {
+    display: none;
+  }
+  .auth-main {
+    margin: 0;
+    width: 100%;
+    padding: 20px;
+  }
 }
 html[data-theme='dark'] .btn {
   background: #176184;
@@ -1052,4 +1162,13 @@ html[data-theme='dark'] .transaction {
   .theme-toggle .theme-label {
     display: none;
   }
+}
+
+/* The app name in the top bar is not a heading (each page has its own h1), but keeps the prototype's h1 look. */
+.topbar .appname {
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -0.8px;
+  margin: 3px 0 0;
+  line-height: 1.5;
 }

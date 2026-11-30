@@ -7,3 +7,6 @@ coverage
 *.log
 .DS_Store
 packages/db/src/generated
+
+e2e/.results
+docs/phase-2-screenshots/*-actual.png

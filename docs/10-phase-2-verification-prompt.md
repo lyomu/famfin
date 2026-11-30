@@ -1,0 +1,9 @@
+# Prompt for the Phase 2 testing session
+
+You are taking over FamFin Phase 2 **verification and repair**, not Phase 3 implementation. Work in `C:\Users\gmnyo\Desktop\Engineering projects\famfin` on branch `phase-2-transactions-budgets`. Read `AGENTS.md`, `docs/01-product-decisions.md`, `docs/09-phase-2-handover.md`, `docs/09-phase-2-report.md` and `docs/09-phase-2-test-guide.md` first. D05, D07 and the seven prototype deviations were approved on 2026-11-30. Preserve the original prototype design and tenant/financial invariants.
+
+The implementer intentionally ran **no tests or verification checks** at my request. Do not assume the code compiles, the migration applies or the UI works. Start with the commands and environment in `docs/09-phase-2-test-guide.md`. Run migration deploy/diff, format, lint, build, typecheck and the existing suites; fix failures. Then write meaningful Phase 2 tests: real-Postgres API integration for tenant substitution, RBAC/own-entry, category/budget constraints, decimal/date math, soft delete, summary, idempotency races; browser E2E for signup/OTP, refresh, household switch, transaction→budget→dashboard persistence; and manual visual/accessibility checks against `docs/reference-screenshots/`. Do not silently edit a Phase 1 test to hide a regression.
+
+Investigate the known risks in `docs/09-phase-2-report.md`, especially migration drift, category rename UI, cross-tab refresh fallback, Swagger response schemas, search escaping, idempotency expiry, date upper boundary and budget/transaction concurrency. Keep money as decimal strings and all tenant data scoped by active membership. Add no sample financial data to the app. Use only local fake email via Mailpit; no live payments or deployment.
+
+Finish by updating the Phase 2 report and tracker with exact commands/results, tests added, defects fixed, residual risks and a clear gate recommendation. Stop before Phase 3. Do not commit unless I ask.

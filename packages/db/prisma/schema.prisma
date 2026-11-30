@@ -42,6 +42,11 @@ enum OutboxStatus {
   expired
 }
 
+enum CategoryType {
+  income
+  expense
+}
+
 model User {
   id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email           String    @unique // stored normalised (lower-case, trimmed); CHECK in migration
@@ -58,6 +63,11 @@ model User {
   devices         Device[]
   otpCodes        OtpCode[]
   sentInvitations Invitation[]      @relation("InvitedBy")
+  createdTransactions Transaction[] @relation("TransactionCreator")
+  updatedTransactions Transaction[] @relation("TransactionUpdater")
+  deletedTransactions Transaction[] @relation("TransactionDeleter")
+  createdBudgets Budget[]
+  idempotencyKeys IdempotencyKey[]
 
   @@map("users")
 }
@@ -75,6 +85,10 @@ model Household {
   invitations  Invitation[]
   subscription Subscription?
   sessions     RefreshSession[]
+  categories   Category[]
+  transactions Transaction[]
+  budgets      Budget[]
+  idempotencyKeys IdempotencyKey[]
 
   @@map("households")
 }
@@ -249,4 +263,82 @@ model NotificationLog {
   outbox OutboxEvent @relation(fields: [outboxEventId], references: [id])
 
   @@map("notification_log")
+}
+
+model Category {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  householdId String @map("household_id") @db.Uuid
+  name String
+  nameKey String @map("name_key")
+  type CategoryType
+  archivedAt DateTime? @map("archived_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  household Household @relation(fields: [householdId], references: [id])
+  transactions Transaction[]
+  budgets Budget[]
+  @@unique([householdId, type, nameKey])
+  @@unique([householdId, id, type])
+  @@map("categories")
+}
+
+model Transaction {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  householdId String @map("household_id") @db.Uuid
+  categoryId String @map("category_id") @db.Uuid
+  type CategoryType
+  createdByUserId String @map("created_by_user_id") @db.Uuid
+  updatedByUserId String? @map("updated_by_user_id") @db.Uuid
+  date DateTime @db.Date
+  description String
+  method String
+  amount Decimal @db.Decimal(14,2)
+  sourceType String? @map("source_type")
+  sourceId String? @map("source_id") @db.Uuid
+  deletedAt DateTime? @map("deleted_at") @db.Timestamptz(6)
+  deletedByUserId String? @map("deleted_by_user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  household Household @relation(fields: [householdId], references: [id])
+  category Category @relation(fields: [householdId, categoryId, type], references: [householdId, id, type])
+  createdBy User @relation("TransactionCreator", fields: [createdByUserId], references: [id])
+  updatedBy User? @relation("TransactionUpdater", fields: [updatedByUserId], references: [id])
+  deletedBy User? @relation("TransactionDeleter", fields: [deletedByUserId], references: [id])
+  // Non-deleted partial indexes are maintained in the SQL migration.
+  @@map("transactions")
+}
+
+model Budget {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  householdId String @map("household_id") @db.Uuid
+  categoryId String @map("category_id") @db.Uuid
+  categoryType CategoryType @default(expense) @map("category_type")
+  periodMonth DateTime @map("period_month") @db.Date
+  allocated Decimal @db.Decimal(14,2)
+  createdByUserId String @map("created_by_user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  household Household @relation(fields: [householdId], references: [id])
+  category Category @relation(fields: [householdId, categoryId, categoryType], references: [householdId, id, type])
+  createdBy User @relation(fields: [createdByUserId], references: [id])
+  @@unique([householdId, categoryId, periodMonth])
+  @@index([householdId, periodMonth])
+  @@map("budgets")
+}
+
+model IdempotencyKey {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  householdId String @map("household_id") @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  key String
+  operation String
+  requestFingerprint String @map("request_fingerprint")
+  resourceId String @map("resource_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  household Household @relation(fields: [householdId], references: [id])
+  user User @relation(fields: [userId], references: [id])
+  @@unique([householdId, userId, operation, key])
+  @@index([expiresAt])
+  @@map("idempotency_keys")
 }

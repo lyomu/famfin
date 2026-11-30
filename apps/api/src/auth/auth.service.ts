@@ -9,6 +9,7 @@ import { ApiError } from '../common/errors.js';
 import { PrismaService } from '../common/prisma.service.js';
 import { RateLimitService } from '../common/rate-limit.service.js';
 import { trialEnd } from '../entitlement/entitlement.js';
+import { DEFAULT_CATEGORIES, nameKey } from '../finance/defaults.js';
 import type {
   ChangePasswordDto,
   LoginDto,
@@ -126,6 +127,16 @@ export class AuthService {
               trialEndsAt: trialEnd(now, this.env.TRIAL_LENGTH_DAYS),
               createdAt: now,
             },
+          });
+          await tx.category.createMany({
+            data: (['expense', 'income'] as const).flatMap((type) =>
+              DEFAULT_CATEGORIES[type].map((name) => ({
+                householdId: household.id,
+                name,
+                nameKey: nameKey(name),
+                type,
+              })),
+            ),
           });
         }
         const challenge = await this.otp.create(tx, {
