@@ -20,7 +20,7 @@ Unit: money decimals, local date boundaries, month/year filters, state transitio
 
 | Phase | Status      | Evidence / blockers                                            |
 | ----- | ----------- | -------------------------------------------------------------- |
-| 0     | IMPLEMENTED — AWAITING HUMAN GATE REVIEW (2026-11-30) | Evidence, commands, results and unrun checks in `docs/06-repository-audit.md` §10–12. Build/lint/typecheck/unit/integration pass; CI never executed; clean-clone install and secret scan not run; no commit made. Open: D01–D12 approvals, prototype-deviation approvals. Next: Phase 1 (needs D02/D03/D04/D11). |
+| 0     | IMPLEMENTED — AWAITING HUMAN GATE REVIEW (2026-11-30) | Evidence, commands, results and unrun checks in `docs/06-repository-audit.md` §10–12. Build/lint/typecheck/unit/integration pass; CI never executed; clean-clone install and secret scan not run; committed as `3af9906` (branch `phase-0-scaffold`, not pushed). Open: D01–D12 approvals, prototype-deviation approvals. Next: Phase 1 (needs D02/D03/D04/D11). |
 | 1     | NOT STARTED | Phase 0 + D02/D03/D04/D11 decisions                            |
 | 2     | NOT STARTED | Phase 1 + D05/D07                                              |
 | 3     | NOT STARTED | Phase 2 + D06/D09                                              |

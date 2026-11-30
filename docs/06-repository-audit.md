@@ -1,6 +1,6 @@
 # Phase 0 — repository and prototype audit
 
-Date: 2026-11-30 · Scope: Phase 0 only · Commit: none (nothing committed; repo was `git init`-ed in this phase)
+Date: 2026-11-30 · Scope: Phase 0 only · Commit: `3af9906` on branch `phase-0-scaffold` (repo was `git init`-ed in this phase; not pushed, no remote). This hash records the Phase 0 work as committed; later doc-only edits, including this line, are in follow-up commits.
 
 ## 1. Repository findings
 
