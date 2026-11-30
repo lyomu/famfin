@@ -30,10 +30,18 @@ pnpm --filter @famfin/worker test:integration
 
 Port conflicts (Windows reserves some ranges): `POSTGRES_PORT=5434 REDIS_PORT=6380 pnpm services:up`, and point `DATABASE_URL`/`REDIS_URL` at those ports.
 
-Database tooling: `pnpm db:generate`, `pnpm db:migrate` (Prisma; no models until Phase 1). Migrations are reviewed SQL; production uses `prisma migrate deploy` as a separate step before deploying code. Rollback/forward-fix procedure is documented per migration from Phase 1.
+Database tooling (Prisma lives in `packages/db`): `pnpm db:generate`, `pnpm db:migrate` (dev, creates/applies migrations), `pnpm db:deploy` (apply existing migrations, as CI/production do). Phase 1 schema: `packages/db/prisma/schema.prisma` + migration with hand-written constraints. Migrations are reviewed SQL; production uses `prisma migrate deploy` as a separate step before deploying code. Rollback/forward-fix procedure is documented per migration from Phase 1.
 
 Baseline screenshots of the original prototype: `node scripts/capture-baseline.mjs` (output `docs/reference-screenshots/`).
 
 Environment variables are validated at startup by `packages/config`; failures list variable names, never values. `ENABLE_FAKE_PROVIDERS=true` is refused when `NODE_ENV=production`.
 
 Stop services: `pnpm services:down` (add `-v` to the compose command to also delete the local DB volume).
+
+## Phase 1 additions
+
+- Required secrets (see `.env.example`): `JWT_ACCESS_SECRET`, `REFRESH_TOKEN_PEPPER`, `OTP_HMAC_SECRET` — each ≥ 32 chars and distinct. Apply migrations first: `pnpm db:deploy`.
+- Local email: set `EMAIL_PROVIDER=smtp-local` **and** `ENABLE_FAKE_PROVIDERS=true` for the worker, then read mail at http://localhost:8025. With the default `EMAIL_PROVIDER=none` the worker sends nothing and emails stay queued.
+- End-to-end smoke (API + worker + Mailpit running): `node scripts/smoke-auth.mjs`.
+- Integration tests need PostgreSQL, Redis and Mailpit up (`pnpm services:up`) and `DATABASE_URL`, `REDIS_URL`, `SMTP_HOST`, `SMTP_PORT`, `APP_BASE_URL`, `API_BASE_URL` exported. They use unique emails and a unique Redis key prefix per run, so they never need a database reset.
+- OTP codes are sealed in the outbox and wiped after delivery; in dev read them from Mailpit, never from logs.

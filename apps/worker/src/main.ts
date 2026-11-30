@@ -1,7 +1,13 @@
-import { Worker } from 'bullmq';
+import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import { loadEnv, probePostgres, probeRedis } from '@famfin/config';
+import { createPrisma } from '@famfin/db';
+import { SmtpLocalProvider } from '@famfin/mail';
+import { dispatchOutboxEvent, dueEventIds } from './dispatch.js';
 import { handleSystemJob, SYSTEM_QUEUE } from './system-queue.js';
+
+const OUTBOX_QUEUE = 'outbox';
+const POLL_MS = 2000;
 
 const env = loadEnv();
 
@@ -12,14 +18,75 @@ if (!pg.ok || !redis.ok) {
   process.exit(1);
 }
 
+const prisma = createPrisma(env.DATABASE_URL);
+// 'none' sends nothing: events stay pending and secrets stay sealed. smtp-local is a fake provider
+// and the env schema only permits it with ENABLE_FAKE_PROVIDERS=true (never in production).
+const provider =
+  env.EMAIL_PROVIDER === 'smtp-local' ? new SmtpLocalProvider(env.SMTP_HOST, env.SMTP_PORT) : null;
+
 // BullMQ requires maxRetriesPerRequest: null on worker connections.
 const connection = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
-const worker = new Worker(SYSTEM_QUEUE, async (job) => handleSystemJob(job), { connection });
-worker.on('failed', (job, err) => console.error(`job ${job?.id ?? '?'} failed: ${err.name}`));
-console.log(`FamFin worker started (${env.NODE_ENV}), queue=${SYSTEM_QUEUE}`);
+const prefix = env.REDIS_KEY_PREFIX + 'bull';
+const systemWorker = new Worker(SYSTEM_QUEUE, async (job) => handleSystemJob(job), {
+  connection,
+  prefix,
+});
+const outboxQueue = new Queue(OUTBOX_QUEUE, { connection, prefix });
+
+const outboxWorker = new Worker(
+  OUTBOX_QUEUE,
+  async (job) => {
+    if (!provider) return 'no_provider';
+    return dispatchOutboxEvent(
+      {
+        prisma,
+        provider,
+        now: () => new Date(),
+        otpHmacSecret: env.OTP_HMAC_SECRET,
+        appBaseUrl: env.APP_BASE_URL,
+        from: env.EMAIL_FROM_ADDRESS,
+      },
+      String(job.data.eventId),
+    );
+  },
+  { connection, prefix, concurrency: 5 },
+);
+for (const w of [systemWorker, outboxWorker]) {
+  w.on('failed', (job, err) => console.error(`job ${job?.id ?? '?'} failed: ${err.name}`));
+}
+
+// Durable catch-up: the database outbox is the source of truth, so a restart loses nothing.
+// jobId = event id dedupes concurrent enqueues; removeOnComplete lets later retries re-enqueue.
+let polling = false;
+const timer = setInterval(() => {
+  if (polling || !provider) return;
+  polling = true;
+  void dueEventIds(prisma, new Date())
+    .then((ids) =>
+      Promise.all(
+        ids.map((id) =>
+          outboxQueue.add(
+            'dispatch',
+            { eventId: id },
+            { jobId: id, removeOnComplete: true, removeOnFail: true, attempts: 1 },
+          ),
+        ),
+      ),
+    )
+    .catch((e: unknown) => console.error(`outbox poll failed: ${(e as Error).name}`))
+    .finally(() => {
+      polling = false;
+    });
+}, POLL_MS);
+
+console.log(
+  `FamFin worker started (${env.NODE_ENV}); email provider=${provider ? env.EMAIL_PROVIDER : 'none (events stay queued)'}`,
+);
 
 async function shutdown(): Promise<void> {
-  await worker.close();
+  clearInterval(timer);
+  await Promise.all([systemWorker.close(), outboxWorker.close(), outboxQueue.close()]);
+  await prisma.$disconnect();
   connection.disconnect();
   process.exit(0);
 }

@@ -12,7 +12,13 @@ let app: INestApplication;
 let base: string;
 
 before(async () => {
-  const env = loadEnv({ ...process.env, NODE_ENV: 'test' });
+  const env = loadEnv({
+    ...process.env,
+    NODE_ENV: 'test',
+    JWT_ACCESS_SECRET: 'jwt-access-secret-for-tests-0123456789',
+    REFRESH_TOKEN_PEPPER: 'refresh-pepper-for-tests-0123456789',
+    OTP_HMAC_SECRET: 'otp-hmac-secret-for-tests-0123456789',
+  });
   app = await createApp(env);
   await app.listen(0, '127.0.0.1');
   base = await app.getUrl();

@@ -1,0 +1,252 @@
+// Phase 1: identity and tenancy. Contract: docs/02-architecture-data.md. SQL constraints that Prisma
+// cannot express (partial unique indexes, CHECKs, append-only audit trigger) live in the migration.
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum MemberRole {
+  owner
+  administrator
+  contributor
+  viewer
+}
+
+enum MemberStatus {
+  active
+  removed
+}
+
+enum OtpPurpose {
+  signup
+  login
+  password_reset
+}
+
+enum SubscriptionStatus {
+  trialing
+  active
+  past_due
+  canceled
+  expired
+}
+
+enum OutboxStatus {
+  pending
+  sent
+  failed
+  expired
+}
+
+model User {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  email           String    @unique // stored normalised (lower-case, trimmed); CHECK in migration
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(6)
+  passwordHash    String    @map("password_hash")
+  fullName        String    @map("full_name")
+  status          String    @default("active") // active | disabled (CHECK in migration)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  memberships     HouseholdMember[]
+  ownedHouseholds Household[]
+  sessions        RefreshSession[]
+  devices         Device[]
+  otpCodes        OtpCode[]
+  sentInvitations Invitation[]      @relation("InvitedBy")
+
+  @@map("users")
+}
+
+model Household {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name        String
+  currency    String   @default("KES")
+  ownerUserId String   @map("owner_user_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  owner        User              @relation(fields: [ownerUserId], references: [id])
+  members      HouseholdMember[]
+  invitations  Invitation[]
+  subscription Subscription?
+  sessions     RefreshSession[]
+
+  @@map("households")
+}
+
+model HouseholdMember {
+  id                  String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  householdId         String       @map("household_id") @db.Uuid
+  userId              String       @map("user_id") @db.Uuid
+  role                MemberRole
+  status              MemberStatus @default(active)
+  relationship        String?
+  monthlyContribution Decimal      @default(0) @map("monthly_contribution") @db.Decimal(14, 2)
+  joinedAt            DateTime     @default(now()) @map("joined_at") @db.Timestamptz(6)
+  removedAt           DateTime?    @map("removed_at") @db.Timestamptz(6)
+
+  household Household @relation(fields: [householdId], references: [id])
+  user      User      @relation(fields: [userId], references: [id])
+
+  @@index([userId, status])
+  @@index([householdId, status])
+  @@map("household_members")
+}
+
+model Invitation {
+  id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  householdId      String     @map("household_id") @db.Uuid
+  invitedByUserId  String     @map("invited_by_user_id") @db.Uuid
+  email            String // normalised target email
+  role             MemberRole // never owner (CHECK in migration)
+  relationship     String?
+  tokenHash        String     @unique @map("token_hash")
+  expiresAt        DateTime   @map("expires_at") @db.Timestamptz(6)
+  acceptedAt       DateTime?  @map("accepted_at") @db.Timestamptz(6)
+  acceptedByUserId String?    @map("accepted_by_user_id") @db.Uuid
+  revokedAt        DateTime?  @map("revoked_at") @db.Timestamptz(6)
+  createdAt        DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  household Household @relation(fields: [householdId], references: [id])
+  invitedBy User      @relation("InvitedBy", fields: [invitedByUserId], references: [id])
+
+  @@index([email])
+  @@map("household_invitations")
+}
+
+model Device {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String   @map("user_id") @db.Uuid
+  deviceHash  String   @map("device_hash") // HMAC of the random device cookie; never the raw value
+  firstSeenAt DateTime @default(now()) @map("first_seen_at") @db.Timestamptz(6)
+  lastSeenAt  DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([userId, deviceHash])
+  @@map("devices")
+}
+
+model RefreshSession {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId            String    @map("user_id") @db.Uuid
+  familyId          String    @map("family_id") @db.Uuid
+  tokenHash         String    @unique @map("token_hash")
+  activeHouseholdId String?   @map("active_household_id") @db.Uuid
+  deviceHash        String?   @map("device_hash")
+  userAgent         String?   @map("user_agent")
+  createdAt         DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt         DateTime  @map("expires_at") @db.Timestamptz(6)
+  rotatedAt         DateTime? @map("rotated_at") @db.Timestamptz(6)
+  revokedAt         DateTime? @map("revoked_at") @db.Timestamptz(6)
+  revokedReason     String?   @map("revoked_reason")
+
+  user            User       @relation(fields: [userId], references: [id])
+  activeHousehold Household? @relation(fields: [activeHouseholdId], references: [id])
+
+  @@index([userId, revokedAt])
+  @@index([familyId])
+  @@map("refresh_sessions")
+}
+
+model OtpCode {
+  id          String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid // doubles as the public challenge id
+  userId      String     @map("user_id") @db.Uuid
+  purpose     OtpPurpose
+  destination String
+  codeDigest  String     @map("code_digest") // keyed HMAC, never the code
+  deviceHash  String?    @map("device_hash") // login step-up: device this challenge authorises
+  expiresAt   DateTime   @map("expires_at") @db.Timestamptz(6)
+  attempts    Int        @default(0)
+  consumedAt  DateTime?  @map("consumed_at") @db.Timestamptz(6)
+  revokedAt   DateTime?  @map("revoked_at") @db.Timestamptz(6)
+  createdAt   DateTime   @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, purpose, consumedAt])
+  @@index([expiresAt])
+  @@map("otp_codes")
+}
+
+model Subscription {
+  id                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  householdId        String             @unique @map("household_id") @db.Uuid
+  status             SubscriptionStatus @default(trialing)
+  trialStartedAt     DateTime           @map("trial_started_at") @db.Timestamptz(6)
+  trialEndsAt        DateTime           @map("trial_ends_at") @db.Timestamptz(6)
+  currentPeriodStart DateTime?          @map("current_period_start") @db.Timestamptz(6)
+  currentPeriodEnd   DateTime?          @map("current_period_end") @db.Timestamptz(6)
+  graceEndsAt        DateTime?          @map("grace_ends_at") @db.Timestamptz(6)
+  cancelAtPeriodEnd  Boolean            @default(false) @map("cancel_at_period_end")
+  planCode           String?            @map("plan_code") // plan catalog arrives in Phase 5 (D01)
+  version            Int                @default(0)
+  createdAt          DateTime           @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime           @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  household Household @relation(fields: [householdId], references: [id])
+
+  @@index([status, trialEndsAt])
+  @@index([status, currentPeriodEnd])
+  @@map("subscriptions")
+}
+
+model AuditEvent {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  occurredAt  DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  householdId String?  @map("household_id") @db.Uuid
+  action      String
+  targetType  String?  @map("target_type")
+  targetId    String?  @map("target_id")
+  outcome     String // success | failure | denied
+  requestId   String?  @map("request_id")
+  metadata    Json     @default("{}") // redacted: never passwords, OTPs or tokens
+
+  @@index([householdId, occurredAt])
+  @@index([actorUserId, occurredAt])
+  @@map("audit_events")
+}
+
+model OutboxEvent {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  type            String // e.g. email.otp_code
+  recipientUserId String?      @map("recipient_user_id") @db.Uuid
+  householdId     String?      @map("household_id") @db.Uuid
+  payload         Json         @default("{}") // non-secret template variables only
+  secretPayload   Bytes?       @map("secret_payload") // AES-256-GCM sealed; wiped after dispatch or expiry
+  status          OutboxStatus @default(pending)
+  attempts        Int          @default(0)
+  availableAt     DateTime     @default(now()) @map("available_at") @db.Timestamptz(6)
+  expiresAt       DateTime?    @map("expires_at") @db.Timestamptz(6) // never deliver after this (OTP TTL)
+  dispatchedAt    DateTime?    @map("dispatched_at") @db.Timestamptz(6)
+  lastError       String?      @map("last_error")
+  dedupeKey       String?      @unique @map("dedupe_key")
+  createdAt       DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  logs NotificationLog[]
+
+  @@index([status, availableAt])
+  @@map("outbox_events")
+}
+
+model NotificationLog {
+  id                String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  outboxEventId     String   @map("outbox_event_id") @db.Uuid
+  template          String
+  channel           String   @default("email")
+  recipientMasked   String   @map("recipient_masked")
+  status            String // sent | failed | skipped
+  providerMessageId String?  @map("provider_message_id")
+  error             String?
+  createdAt         DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  outbox OutboxEvent @relation(fields: [outboxEventId], references: [id])
+
+  @@map("notification_log")
+}

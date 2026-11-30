@@ -28,3 +28,12 @@ MVP: responsive household web app; email/password and verification; transactions
 - Settings distinguish personal profile/security/preferences from household name/members/billing; UI reflects roles and server rules. Marketing updates opt-in, mandatory OTP/security/receipts independent of marketing preference. Required transactional invitation notices not blocked by marketing opt-out.
 - Reports/export use the same definitions and filters as dashboard. Full export is not the current paginated page. Export permission, scope and safe CSV encoding must be tested.
 - Use existing UI components, not a redesign. Add loading, empty, error, retry, validation, confirmation, disabled and read-only states; keyboard, focus and contrast checks. No nonfunctional controls.
+
+## Approval record
+| Date | Decision | Status | Notes |
+|---|---|---|---|
+| 2026-11-30 | D02 | Approved as proposed | Recorded by the product owner via the Phase 1 gate question in the Claude Code session. |
+| 2026-11-30 | D03 | Approved as proposed | Same. |
+| 2026-11-30 | D04 | Approved as proposed | Same. |
+| 2026-11-30 | D11 | Approved as proposed | Same. Phase 1 implements email-change/phone flows only to the extent listed in docs/08-phase-1-report.md; remainder deferred explicitly. |
+| — | D01, D05–D10, D12 | Not yet approved | Remain proposals. D05 needed before Phase 2; D01/D08/D12 before Phase 5. |

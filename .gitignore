@@ -6,4 +6,4 @@ coverage
 !.env.example
 *.log
 .DS_Store
-apps/api/src/generated
+packages/db/src/generated

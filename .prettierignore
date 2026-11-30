@@ -7,3 +7,4 @@ AGENTS.md
 README.md
 docs/0*.md
 prompts
+packages/db/src/generated

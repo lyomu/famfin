@@ -15,6 +15,9 @@ before(async () => {
     REDIS_URL: 'redis://127.0.0.1:1',
     APP_BASE_URL: 'http://localhost:5173',
     API_BASE_URL: 'http://localhost:3000',
+    JWT_ACCESS_SECRET: 'a'.repeat(32),
+    REFRESH_TOKEN_PEPPER: 'b'.repeat(32),
+    OTP_HMAC_SECRET: 'c'.repeat(32),
   });
   app = await createApp(env);
   await app.listen(0, '127.0.0.1');

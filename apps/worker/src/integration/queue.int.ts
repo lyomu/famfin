@@ -6,7 +6,13 @@ import { loadEnv } from '@famfin/config';
 import { handleSystemJob, SYSTEM_QUEUE } from '../system-queue.js';
 
 /** Requires real Redis (pnpm services:up). Uses a unique queue name so it never touches real data. */
-const env = loadEnv({ ...process.env, NODE_ENV: 'test' });
+const env = loadEnv({
+  ...process.env,
+  NODE_ENV: 'test',
+  JWT_ACCESS_SECRET: 'jwt-access-secret-for-tests-0123456789',
+  REFRESH_TOKEN_PEPPER: 'refresh-pepper-for-tests-0123456789',
+  OTP_HMAC_SECRET: 'otp-hmac-secret-for-tests-0123456789',
+});
 const name = `${SYSTEM_QUEUE}-test-${Date.now()}`;
 const conn = () => new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
 const [c1, c2, c3] = [conn(), conn(), conn()];

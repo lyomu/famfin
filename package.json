@@ -13,13 +13,14 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "pnpm -r test",
-    "db:generate": "pnpm --filter @famfin/api prisma:generate",
-    "db:migrate": "pnpm --filter @famfin/api prisma:migrate",
+    "db:generate": "pnpm --filter @famfin/db generate",
+    "db:migrate": "pnpm --filter @famfin/db migrate:dev",
     "dev:api": "pnpm --filter @famfin/api start:dev",
     "dev:worker": "pnpm --filter @famfin/worker start:dev",
     "dev:web": "pnpm --filter @famfin/web dev",
     "services:up": "docker compose -f infra/docker-compose.yml up -d --wait",
-    "services:down": "docker compose -f infra/docker-compose.yml down"
+    "services:down": "docker compose -f infra/docker-compose.yml down",
+    "db:deploy": "pnpm --filter @famfin/db migrate:deploy"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.5",

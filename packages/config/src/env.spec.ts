@@ -7,6 +7,9 @@ const base = {
   REDIS_URL: 'redis://localhost:6379',
   APP_BASE_URL: 'http://localhost:5173',
   API_BASE_URL: 'http://localhost:3000',
+  JWT_ACCESS_SECRET: 'a'.repeat(32),
+  REFRESH_TOKEN_PEPPER: 'b'.repeat(32),
+  OTP_HMAC_SECRET: 'c'.repeat(32),
 };
 
 test('accepts a valid development environment with defaults', () => {
@@ -45,4 +48,31 @@ test('error output never contains secret values', () => {
   } catch (e) {
     assert.ok(!(e as Error).message.includes('supersecret'));
   }
+});
+
+test('secrets must be long and distinct', () => {
+  assert.throws(() => loadEnv({ ...base, OTP_HMAC_SECRET: 'short' }), /OTP_HMAC_SECRET/);
+  assert.throws(() => loadEnv({ ...base, OTP_HMAC_SECRET: base.JWT_ACCESS_SECRET }), /distinct/);
+});
+
+test('placeholder secrets rejected in production', () => {
+  assert.throws(
+    () =>
+      loadEnv({
+        ...base,
+        NODE_ENV: 'production',
+        CORS_ORIGINS: 'https://app.example.com',
+        JWT_ACCESS_SECRET: 'dev-' + 'a'.repeat(40),
+      }),
+    /placeholder secrets/,
+  );
+});
+
+test('smtp-local email provider requires explicit fake-provider opt-in', () => {
+  assert.throws(() => loadEnv({ ...base, EMAIL_PROVIDER: 'smtp-local' }), /ENABLE_FAKE_PROVIDERS/);
+  assert.equal(
+    loadEnv({ ...base, EMAIL_PROVIDER: 'smtp-local', ENABLE_FAKE_PROVIDERS: 'true' })
+      .EMAIL_PROVIDER,
+    'smtp-local',
+  );
 });

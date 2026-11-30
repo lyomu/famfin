@@ -19,11 +19,16 @@ jobs:
         ports: ['6379:6379']
         options: >-
           --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
+      mailpit:
+        image: axllent/mailpit:latest
+        ports: ['1025:1025', '8025:8025']
     env:
       DATABASE_URL: postgresql://famfin:ci_only@127.0.0.1:5432/famfin
       REDIS_URL: redis://127.0.0.1:6379
       APP_BASE_URL: http://localhost:5173
       API_BASE_URL: http://localhost:3000
+      SMTP_HOST: 127.0.0.1
+      SMTP_PORT: '1025'
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -35,9 +40,13 @@ jobs:
       - run: pnpm build
       - run: pnpm typecheck
       - run: pnpm test
-      - name: Integration tests (real PostgreSQL + Redis)
+      - name: Migration rehearsal (empty database → latest)
+        run: pnpm db:deploy
+      - name: Migration drift check (schema.prisma matches migrations)
+        run: pnpm --filter @famfin/db exec prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+      - name: Integration tests (real PostgreSQL + Redis + Mailpit)
         run: |
           pnpm --filter @famfin/api test:integration
           pnpm --filter @famfin/worker test:integration
       - name: Dependency audit (high+)
-        run: pnpm audit --audit-level high --prod
+        run: pnpm audit --audit-level high

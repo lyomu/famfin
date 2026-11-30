@@ -5,6 +5,7 @@ import { z } from 'zod';
  * Phase 0 validates only what Phase 0 uses. Later-phase variables (JWT, OTP, email, M-Pesa)
  * are documented in .env.example and are added to this schema in the phase that needs them.
  */
+const secret = z.string().min(32, 'must be at least 32 characters');
 const bool = z
   .enum(['true', 'false'])
   .default('false')
@@ -38,6 +39,19 @@ const schema = z
     SWAGGER_ENABLED: bool,
     /** Local fake providers (mail/payments). Must never be enabled in production. */
     ENABLE_FAKE_PROVIDERS: bool,
+    /** Server-held secrets (Phase 1). Each must be >= 32 chars and distinct. */
+    JWT_ACCESS_SECRET: secret,
+    REFRESH_TOKEN_PEPPER: secret,
+    OTP_HMAC_SECRET: secret,
+    /** 'none' sends nothing (events stay queued). 'smtp-local' (Mailpit) requires ENABLE_FAKE_PROVIDERS. */
+    EMAIL_PROVIDER: z.enum(['none', 'smtp-local']).default('none'),
+    EMAIL_FROM_ADDRESS: z.string().email().default('notifications@famfin.app'),
+    SMTP_HOST: z.string().default('127.0.0.1'),
+    REDIS_KEY_PREFIX: z.string().default('famfin:'),
+    RATE_LIMIT_AUTH_PER_MINUTE: z.coerce.number().int().min(1).default(10),
+    OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(0).default(60),
+    OTP_MAX_SENDS_PER_HOUR: z.coerce.number().int().min(1).default(5),
+    SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === 'production' && env.ENABLE_FAKE_PROVIDERS) {
@@ -45,6 +59,31 @@ const schema = z
         code: 'custom',
         path: ['ENABLE_FAKE_PROVIDERS'],
         message: 'fake providers cannot be enabled when NODE_ENV=production',
+      });
+    }
+    if (env.EMAIL_PROVIDER === 'smtp-local' && !env.ENABLE_FAKE_PROVIDERS) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['EMAIL_PROVIDER'],
+        message: 'smtp-local is a local fake provider and requires ENABLE_FAKE_PROVIDERS=true',
+      });
+    }
+    const secrets = [env.JWT_ACCESS_SECRET, env.REFRESH_TOKEN_PEPPER, env.OTP_HMAC_SECRET];
+    if (new Set(secrets).size !== secrets.length) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['JWT_ACCESS_SECRET'],
+        message: 'secrets must be distinct from each other',
+      });
+    }
+    if (
+      env.NODE_ENV === 'production' &&
+      secrets.some((v) => /^(dev|change-?me|example|test)/i.test(v))
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['JWT_ACCESS_SECRET'],
+        message: 'placeholder secrets are not allowed in production',
       });
     }
     if (env.NODE_ENV === 'production' && env.CORS_ORIGINS.length === 0) {

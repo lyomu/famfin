@@ -1,0 +1,27 @@
+{
+  "name": "@famfin/mail",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "tsc -p tsconfig.json && node --test \"dist/**/*.spec.js\""
+  },
+  "dependencies": {
+    "nodemailer": "^10.6.2"
+  },
+  "devDependencies": {
+    "@types/node": "22",
+    "@types/nodemailer": "^8.0.2",
+    "typescript": "~5.9.3"
+  }
+}
