@@ -1,0 +1,23 @@
+{
+  "name": "@famfin/worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start": "node dist/main.js",
+    "start:dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
+    "test": "tsc -p tsconfig.json && node --test \"dist/**/*.spec.js\"",
+    "test:integration": "tsc -p tsconfig.json && node --test --test-concurrency=1 \"dist/integration/**/*.int.js\""
+  },
+  "dependencies": {
+    "@famfin/config": "workspace:^",
+    "bullmq": "^6.7.10",
+    "ioredis": "^6.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "22",
+    "typescript": "~5.9.3"
+  }
+}

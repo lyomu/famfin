@@ -1,0 +1,32 @@
+# Local development services only. Ports bind to loopback; never expose these publicly.
+# Credentials below are throwaway local-dev values, not secrets.
+name: famfin-dev
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: famfin
+      POSTGRES_PASSWORD: famfin_dev_only
+      POSTGRES_DB: famfin
+      TZ: UTC
+    ports: ['127.0.0.1:${POSTGRES_PORT:-5433}:5432']
+    volumes: ['pgdata:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U famfin -d famfin']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    ports: ['127.0.0.1:${REDIS_PORT:-6379}:6379']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  mailpit:
+    # Local mail catcher: SMTP 1025, web UI http://localhost:8025. Used from Phase 1 (OTP email).
+    image: axllent/mailpit:latest
+    ports: ['127.0.0.1:1025:1025', '127.0.0.1:8025:8025']
+volumes:
+  pgdata:

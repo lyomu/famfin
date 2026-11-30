@@ -1,0 +1,10 @@
+// Phase 0: datasource and generator only. Models arrive with Phase 1 (identity & tenancy)
+// per docs/02-architecture-data.md and docs/06-repository-audit.md ("Schema plan").
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}

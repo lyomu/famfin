@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#124f70"><meta name="description" content="FamFin household budget and money planner for Kenya."><title>FamFin — Household Money Planner</title>
+<style>
+:root{--navy:#0e5070;--navy2:#123d55;--green:#169b69;--amber:#e8a83e;--red:#d95757;--bg:#f3f6f8;--card:#fff;--ink:#1d2b36;--muted:#73818b;--line:#e5ebef;--shadow:0 8px 28px #17384b0c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:14px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial;color:var(--ink)}button,input,select,textarea{font:inherit}button{cursor:pointer}.app{display:flex;min-height:100vh}.sidebar{width:248px;background:#fff;border-right:1px solid var(--line);padding:22px 15px;position:fixed;inset:0 auto 0 0;overflow:auto;z-index:5}.brand{display:flex;align-items:center;gap:10px;padding:0 10px 25px;font-weight:800;font-size:19px;color:var(--navy)}.logo{width:34px;height:34px;border-radius:11px;background:var(--navy);display:grid;place-items:center;color:white;font-size:18px}.navlabel{font-size:10px;text-transform:uppercase;letter-spacing:1.2px;color:#9aa5ad;padding:12px 11px 7px;font-weight:700}.nav button{border:0;background:transparent;width:100%;padding:11px;border-radius:9px;text-align:left;color:#5d6b75;display:flex;gap:12px;align-items:center;margin:2px 0}.nav button:hover,.nav button.active{background:#eaf3f7;color:var(--navy);font-weight:700}.nav .ico{width:18px;text-align:center;font-size:16px}.sidebottom{margin-top:30px;padding:13px;border:1px solid var(--line);border-radius:12px;font-size:12px;color:var(--muted)}.main{margin-left:248px;width:calc(100% - 248px);padding:25px 32px 50px}.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:25px;gap:15px}.eyebrow{font-size:12px;color:var(--muted)}h1{font-size:25px;margin:3px 0 0;letter-spacing:-.5px}h2{font-size:17px;margin:0 0 14px}h3{font-size:14px;margin:0 0 8px}.topright{display:flex;align-items:center;gap:10px}.select,.field input,.field select,.field textarea{border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:#fff;color:var(--ink);width:100%;outline:none}.select{width:auto}.avatar{width:36px;height:36px;border-radius:50%;background:#dcecf2;color:var(--navy);display:grid;place-items:center;font-weight:800}.btn{border:0;border-radius:9px;padding:10px 14px;background:var(--navy);color:white;font-weight:650}.btn:hover{filter:brightness(1.08)}.btn.secondary{background:#eaf2f6;color:var(--navy)}.btn.green{background:var(--green)}.btn.danger{background:#fff0f0;color:var(--red)}.btn.small{padding:7px 10px;font-size:12px}.grid{display:grid;gap:16px}.stats{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:18px}.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;box-shadow:var(--shadow);min-width:0}.stathead{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:12px}.staticon{width:32px;height:32px;border-radius:9px;background:#edf5f7;display:grid;place-items:center;color:var(--navy)}.amount{font-size:24px;font-weight:800;margin:11px 0 2px;letter-spacing:-.5px}.sub{font-size:11px;color:var(--muted)}.positive{color:var(--green)}.negative{color:var(--red)}.dashgrid{grid-template-columns:1.45fr 1fr;margin-bottom:16px}.lowergrid{grid-template-columns:1.2fr .8fr}.cardhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px;gap:10px}.cardhead h2{margin:0}.chart{height:220px;display:flex;align-items:end;gap:12px;padding:12px 5px 0;border-bottom:1px solid var(--line);position:relative}.barcol{flex:1;height:100%;display:flex;flex-direction:column;justify-content:end;align-items:center;gap:7px;min-width:0}.bar{width:min(34px,75%);background:#c9dfe8;border-radius:6px 6px 2px 2px;position:relative}.bar.current{background:var(--navy)}.barcol span{font-size:10px;color:var(--muted)}.legend{display:flex;gap:15px;margin-top:12px;font-size:11px;color:var(--muted)}.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:5px}.progressrow{margin:14px 0}.progressmeta{display:flex;justify-content:space-between;font-size:12px;margin-bottom:6px}.track{height:8px;border-radius:10px;background:#edf1f3;overflow:hidden}.fill{height:100%;border-radius:10px;background:var(--navy)}.fill.warn{background:var(--amber)}.fill.good{background:var(--green)}.transaction{display:flex;align-items:center;gap:11px;padding:11px 0;border-bottom:1px solid #f0f2f4}.transaction:last-child{border:0}.ticon{width:36px;height:36px;border-radius:10px;background:#f0f5f7;display:grid;place-items:center}.tinfo{flex:1;min-width:0}.tinfo strong{display:block;font-size:12px}.tinfo span{font-size:11px;color:var(--muted)}.tamount{font-weight:750;font-size:12px;white-space:nowrap}.page{display:none}.page.active{display:block}.toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;margin:0 0 16px;flex-wrap:wrap}.toolbarleft{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.search{border:1px solid var(--line);background:white;border-radius:9px;padding:9px 12px;min-width:210px}.tablewrap{overflow:auto}.table{width:100%;border-collapse:collapse;white-space:nowrap}.table th{text-align:left;color:var(--muted);font-size:11px;font-weight:650;padding:11px;border-bottom:1px solid var(--line)}.table td{padding:13px 11px;border-bottom:1px solid #f0f2f4;font-size:12px}.table tr:last-child td{border:0}.pill{display:inline-block;padding:4px 8px;border-radius:20px;font-size:10px;font-weight:700;background:#edf5f7;color:var(--navy)}.pill.green{background:#e8f6ef;color:#168354}.pill.red{background:#fff0f0;color:#c74c4c}.pill.amber{background:#fff6e6;color:#a87318}.empty{text-align:center;color:var(--muted);padding:35px}.formgrid{display:grid;grid-template-columns:1fr 1fr;gap:13px}.field{display:flex;flex-direction:column;gap:5px}.field label{font-size:11px;font-weight:700;color:#65737c}.field.full{grid-column:1/-1}.field textarea{min-height:75px;resize:vertical}.modalback{display:none;position:fixed;inset:0;background:#102b3b88;z-index:20;align-items:center;justify-content:center;padding:18px}.modalback.show{display:flex}.modal{background:white;width:min(540px,100%);max-height:90vh;overflow:auto;border-radius:16px;padding:22px;box-shadow:0 25px 80px #102b3b55}.modalhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:18px}.close{border:0;background:#f1f4f5;border-radius:8px;width:30px;height:30px}.modalactions{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}.goal{padding:14px;border:1px solid var(--line);border-radius:12px;margin-bottom:12px}.goalhead{display:flex;justify-content:space-between;gap:10px}.goal strong{font-size:13px}.goal .sub{margin:4px 0 12px}.twocol{grid-template-columns:1fr 1fr}.notice{padding:12px 14px;border-radius:10px;background:#eef6f8;color:#315a6b;font-size:12px;margin-bottom:16px}.settingsrow{display:flex;justify-content:space-between;align-items:center;padding:15px 0;border-bottom:1px solid var(--line)}.mobilemenu{display:none}.toast{position:fixed;right:24px;bottom:24px;background:#173e53;color:white;padding:12px 17px;border-radius:10px;box-shadow:var(--shadow);z-index:50;opacity:0;transform:translateY(10px);transition:.2s;pointer-events:none}.toast.show{opacity:1;transform:none}
+@media(max-width:1050px){.stats{grid-template-columns:repeat(2,1fr)}.dashgrid,.lowergrid{grid-template-columns:1fr}}
+@media(max-width:720px){.sidebar{width:72px;padding:16px 8px}.brand{padding:0 10px 22px}.brandname,.navlabel,.nav button .navtext,.sidebottom{display:none}.nav button{justify-content:center;padding:12px 5px}.main{margin-left:72px;width:calc(100% - 72px);padding:18px 14px 35px}.topbar{align-items:flex-start}.topright .select{max-width:120px}.stats{gap:9px}.card{padding:14px}.amount{font-size:20px}.formgrid{grid-template-columns:1fr}.field.full{grid-column:auto}.search{min-width:150px;width:100%}.toolbar{align-items:stretch}.toolbarleft{width:100%}.toolbar .btn{white-space:nowrap}}
+
+/* FamFin UI refresh: solid colour system, subtle depth and responsive theme support */
+:root{
+  color-scheme:light;
+  --navy:#124f70;--navy2:#0b3852;--green:#16845b;--amber:#d99422;--red:#c94b4b;
+  --bg:#eef2f6;--card:#ffffff;--ink:#172b3a;--muted:#647687;--line:#dce4eb;
+  --shadow:0 12px 28px rgba(16,45,65,.09),0 2px 6px rgba(16,45,65,.05);
+  --surface2:#f4f7fa;--softblue:#e4eef4;--tablehover:#f5f8fa;
+}
+body{background:var(--bg);color:var(--ink);letter-spacing:.01em}
+.sidebar{background:#fff;border-right:1px solid var(--line);box-shadow:5px 0 24px rgba(18,45,63,.035)}
+.brand{color:var(--navy);letter-spacing:-.5px}
+.logo{background:#124f70;border-radius:12px;box-shadow:0 5px 12px rgba(18,79,112,.25)}
+.nav button{color:#526575;transition:background .18s,transform .18s,color .18s}
+.nav button:hover{background:#edf3f7;transform:translateX(2px)}
+.nav button.active{background:#dfeaf1;color:#124f70;box-shadow:inset 3px 0 #124f70}
+.main{max-width:1680px}
+h1{font-size:27px;font-weight:800;letter-spacing:-.8px}
+.eyebrow{font-weight:750;letter-spacing:1.2px;text-transform:uppercase}
+.card{border:1px solid var(--line);border-radius:17px;box-shadow:var(--shadow);transition:transform .18s,box-shadow .18s}
+.card:hover{box-shadow:0 16px 34px rgba(16,45,65,.11),0 3px 8px rgba(16,45,65,.06)}
+.stats .card{position:relative;overflow:hidden}
+.stats .card:after{content:"";position:absolute;right:-22px;top:-27px;width:94px;height:94px;border-radius:50%;background:#edf3f7;z-index:0}
+.stats .card>*{position:relative;z-index:1}
+.staticon{background:#dce9f0;color:#124f70;border-radius:11px;font-weight:800}
+.amount{font-size:26px;font-weight:850;letter-spacing:-.8px}
+.btn{background:#124f70;border-radius:10px;padding:10px 15px;box-shadow:0 4px 0 #0a3852,0 7px 14px rgba(18,79,112,.13);transition:transform .15s,box-shadow .15s}
+.btn:hover{filter:none;background:#176184;transform:translateY(-1px);box-shadow:0 5px 0 #0a3852,0 10px 17px rgba(18,79,112,.16)}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #0a3852}
+.btn.secondary{background:#e2edf3;color:#124f70;box-shadow:0 3px 0 #c5d7e2}
+.btn.green{background:#16845b;box-shadow:0 4px 0 #0e6141}
+.btn.danger{background:#fbeaea;color:#b83e3e;box-shadow:0 3px 0 #f0cccc}
+.select,.field input,.field select,.field textarea,.search{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:inset 0 1px 2px rgba(16,45,65,.025)}
+input:focus,select:focus,textarea:focus{border-color:#4d8aaa!important;box-shadow:0 0 0 3px rgba(39,119,158,.13)!important;outline:none}
+.chart{border-bottom-color:var(--line)}
+.bar{background:#b9d0dc;border-radius:7px 7px 2px 2px;box-shadow:inset 0 1px 0 rgba(255,255,255,.35)}
+.bar.current{background:#124f70}
+.track{background:#e4eaf0}
+.fill{background:#124f70}
+.transaction{border-bottom-color:var(--line)}
+.ticon{background:#eaf1f5}
+.table th{border-bottom-color:var(--line);letter-spacing:.45px;text-transform:uppercase}
+.table td{border-bottom-color:var(--line)}
+.table tbody tr:hover{background:var(--tablehover)}
+.pill{background:#e4eef4;color:#124f70}
+.pill.green{background:#e1f2e9;color:#13744e}
+.pill.red{background:#f9e6e6;color:#b83e3e}
+.pill.amber{background:#fbf0dc;color:#95630e}
+.goal{background:var(--card);border-radius:14px;box-shadow:0 5px 14px rgba(16,45,65,.045)}
+.notice{background:#e5eff4;color:#31586d;border:1px solid #d5e3eb}
+.modal{background:var(--card);color:var(--ink);border:1px solid var(--line);box-shadow:0 25px 80px rgba(0,0,0,.24)}
+.close{background:var(--surface2);color:var(--ink)}
+.avatar{background:#dceaf1;color:#124f70;border:2px solid #fff;box-shadow:0 2px 7px rgba(16,45,65,.12)}
+.theme-toggle{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;background:var(--card);color:var(--ink);font-weight:700;box-shadow:0 3px 8px rgba(16,45,65,.05)}
+.theme-toggle:hover{border-color:#8eafc1}
+.sidebottom{background:var(--surface2)}
+.toast{background:#123f59;box-shadow:0 10px 26px rgba(0,0,0,.2)}
+/* Dark mode uses solid surfaces and clear contrast */
+html[data-theme="dark"]{color-scheme:dark;--bg:#101923;--card:#192633;--ink:#e8f0f5;--muted:#9aabb9;--line:#2b3b49;--shadow:0 12px 28px rgba(0,0,0,.24),0 2px 6px rgba(0,0,0,.16);--surface2:#202f3d;--softblue:#263b4b;--tablehover:#20313f}
+html[data-theme="dark"] body{background:var(--bg);color:var(--ink)}
+html[data-theme="dark"] .sidebar{background:#15222e;border-right-color:var(--line);box-shadow:5px 0 24px rgba(0,0,0,.12)}
+html[data-theme="dark"] .brand{color:#a9d1e4}
+html[data-theme="dark"] .logo{background:#176184;box-shadow:0 5px 12px rgba(0,0,0,.25)}
+html[data-theme="dark"] .nav button{color:#b3c1cb}
+html[data-theme="dark"] .nav button:hover{background:#243746;color:#e8f0f5}
+html[data-theme="dark"] .nav button.active{background:#263e4e;color:#b8dced;box-shadow:inset 3px 0 #66a9ca}
+html[data-theme="dark"] .stats .card:after{background:#223543}
+html[data-theme="dark"] .staticon,.ticon{background:#263b49;color:#b8dced}
+html[data-theme="dark"] .btn{background:#176184;box-shadow:0 4px 0 #0d405b,0 7px 14px rgba(0,0,0,.2)}
+html[data-theme="dark"] .btn:hover{background:#1c719b}
+html[data-theme="dark"] .btn.secondary{background:#2a4050;color:#c4e0ee;box-shadow:0 3px 0 #1c2d39}
+html[data-theme="dark"] .btn.green{background:#167b58;box-shadow:0 4px 0 #0d523b}
+html[data-theme="dark"] .btn.danger{background:#482c31;color:#ffb7b7;box-shadow:0 3px 0 #342126}
+html[data-theme="dark"] .select,html[data-theme="dark"] .field input,html[data-theme="dark"] .field select,html[data-theme="dark"] .field textarea,html[data-theme="dark"] .search{background:#1b2a37;color:var(--ink);border-color:var(--line)}
+html[data-theme="dark"] .field label{color:#b0bec8}
+html[data-theme="dark"] .bar{background:#466274}
+html[data-theme="dark"] .bar.current,html[data-theme="dark"] .fill{background:#4c9bc0}
+html[data-theme="dark"] .track{background:#2b3d4b}
+html[data-theme="dark"] .pill{background:#263d4c;color:#b8dced}
+html[data-theme="dark"] .pill.green{background:#1d4035;color:#91dfb9}
+html[data-theme="dark"] .pill.red{background:#482d33;color:#ffb5b5}
+html[data-theme="dark"] .pill.amber{background:#493b25;color:#f3cf83}
+html[data-theme="dark"] .notice{background:#213746;color:#c0d7e3;border-color:#304a5a}
+html[data-theme="dark"] .goal{background:var(--card)}
+html[data-theme="dark"] .modal{background:#192633;color:var(--ink)}
+html[data-theme="dark"] .close{background:#263744;color:var(--ink)}
+html[data-theme="dark"] .avatar{background:#294454;color:#d0e9f4;border-color:#192633}
+html[data-theme="dark"] .theme-toggle{background:#1b2a37;color:var(--ink);border-color:var(--line)}
+html[data-theme="dark"] .sidebottom{background:#1b2a37}
+html[data-theme="dark"] .toast{background:#24475c}
+html[data-theme="dark"] .table tbody tr:hover{background:#20313f}
+html[data-theme="dark"] .transaction{border-bottom-color:var(--line)}
+@media(max-width:720px){.topright{flex-wrap:wrap;justify-content:flex-end}.theme-toggle{padding:9px}.theme-toggle .theme-label{display:none}}
+
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="sidebar">
+  <div class="brand"><div class="logo">₭</div><span class="brandname">FamFin</span></div>
+  <div class="navlabel">Workspace</div>
+  <nav class="nav" id="nav">
+    <button class="active" data-page="dashboard"><span class="ico">▦</span><span class="navtext">Overview</span></button>
+    <button data-page="transactions"><span class="ico">↕</span><span class="navtext">Transactions</span></button>
+    <button data-page="budgets"><span class="ico">▤</span><span class="navtext">Budgets</span></button>
+    <button data-page="goals"><span class="ico">◎</span><span class="navtext">Savings goals</span></button>
+    <button data-page="debts"><span class="ico">▣</span><span class="navtext">Loans & debts</span></button>
+    <button data-page="bills"><span class="ico">◷</span><span class="navtext">Bills & reminders</span></button>
+    <button data-page="household"><span class="ico">♧</span><span class="navtext">Household</span></button>
+    <button data-page="reports"><span class="ico">▥</span><span class="navtext">Reports</span></button>
+  </nav>
+  <div class="navlabel">Preferences</div>
+  <nav class="nav"><button data-page="settings"><span class="ico">⚙</span><span class="navtext">Settings</span></button></nav>
+  <div class="sidebottom">Demo workspace<br><strong>Kenya · KES</strong><br><span>Data is stored in this browser.</span></div>
+</aside>
+<main class="main">
+<header class="topbar">
+  <div><div class="eyebrow" id="dateLabel">YOUR FINANCIAL SPACE</div><h1 id="pageTitle">Good morning 👋</h1></div>
+  <div class="topright"><select class="select" id="periodSelect" aria-label="Dashboard period"><option value="month">This month</option><option value="all">All time</option></select><button class="theme-toggle" id="themeToggle" type="button" onclick="toggleTheme()" aria-label="Switch colour theme"><span id="themeIcon">☾</span><span class="theme-label" id="themeLabel">Dark mode</span></button><button class="btn" onclick="openTransaction()">＋ Add transaction</button><div class="avatar">SN</div></div>
+</header>
+
+<section class="page active" id="page-dashboard">
+  <div class="grid stats">
+    <div class="card"><div class="stathead">Total income <span class="staticon">↗</span></div><div class="amount" id="statIncome">KES 0</div><div class="sub positive">Money received</div></div>
+    <div class="card"><div class="stathead">Total expenses <span class="staticon">↘</span></div><div class="amount" id="statExpense">KES 0</div><div class="sub">Money spent</div></div>
+    <div class="card"><div class="stathead">Available balance <span class="staticon">◈</span></div><div class="amount" id="statBalance">KES 0</div><div class="sub">Income less expenses</div></div>
+    <div class="card"><div class="stathead">Savings goals <span class="staticon">◎</span></div><div class="amount" id="statSavings">KES 0</div><div class="sub">Total saved towards goals</div></div>
+  </div>
+  <div class="grid dashgrid">
+    <div class="card"><div class="cardhead"><h2>Cash flow</h2><span class="pill">Last 6 months</span></div><div class="chart" id="cashChart"></div><div class="legend"><span><i class="dot" style="background:#0e5070"></i>Income</span><span><i class="dot" style="background:#c9dfe8"></i>Expenses</span></div></div>
+    <div class="card"><div class="cardhead"><h2>Budget health</h2><button class="btn secondary small" onclick="showPage('budgets')">View budgets</button></div><div id="budgetHealth"></div></div>
+  </div>
+  <div class="grid lowergrid">
+    <div class="card"><div class="cardhead"><h2>Recent transactions</h2><button class="btn secondary small" onclick="showPage('transactions')">See all</button></div><div id="recentTransactions"></div></div>
+    <div class="card"><div class="cardhead"><h2>Upcoming bills</h2><button class="btn secondary small" onclick="showPage('bills')">Manage</button></div><div id="upcomingBills"></div></div>
+  </div>
+</section>
+
+<section class="page" id="page-transactions">
+  <div class="toolbar"><div class="toolbarleft"><input class="search" id="transactionSearch" placeholder="Search transactions…" oninput="renderTransactions()"><select class="select" id="typeFilter" onchange="renderTransactions()"><option value="all">All types</option><option value="income">Income</option><option value="expense">Expenses</option></select></div><button class="btn" onclick="openTransaction()">＋ Add transaction</button></div>
+  <div class="card"><div class="cardhead"><h2>All transactions</h2><button class="btn secondary small" onclick="exportCSV()">↓ Export CSV</button></div><div class="tablewrap"><table class="table"><thead><tr><th>Date</th><th>Description</th><th>Category</th><th>Account / Method</th><th>Type</th><th>Amount</th><th></th></tr></thead><tbody id="transactionRows"></tbody></table></div></div>
+</section>
+
+<section class="page" id="page-budgets">
+  <div class="toolbar"><div><h2 style="margin:0">Monthly budget</h2><div class="sub">Plan spending and compare it with actual transactions.</div></div><button class="btn" onclick="openBudget()">＋ Set budget</button></div>
+  <div class="grid stats" id="budgetStats"></div>
+  <div class="card"><div class="cardhead"><h2>Category allocations</h2><span class="pill">November 2026</span></div><div id="budgetRows"></div></div>
+</section>
+
+<section class="page" id="page-goals">
+  <div class="toolbar"><div><h2 style="margin:0">Savings goals</h2><div class="sub">Turn plans into measurable progress.</div></div><button class="btn" onclick="openGoal()">＋ Create goal</button></div>
+  <div class="grid twocol" id="goalList"></div>
+</section>
+
+<section class="page" id="page-debts">
+  <div class="toolbar"><div><h2 style="margin:0">Loans & debts</h2><div class="sub">Keep track of balances and repayments.</div></div><button class="btn" onclick="openDebt()">＋ Add loan</button></div>
+  <div class="card"><div class="cardhead"><h2>Outstanding obligations</h2><span class="pill amber" id="debtTotal">KES 0 outstanding</span></div><div class="tablewrap"><table class="table"><thead><tr><th>Loan / provider</th><th>Original amount</th><th>Balance</th><th>Monthly payment</th><th>Due date</th><th>Action</th></tr></thead><tbody id="debtRows"></tbody></table></div></div>
+</section>
+
+<section class="page" id="page-bills">
+  <div class="toolbar"><div><h2 style="margin:0">Bills & reminders</h2><div class="sub">Plan ahead for recurring household obligations.</div></div><button class="btn" onclick="openBill()">＋ Add bill</button></div>
+  <div class="card"><div class="cardhead"><h2>Scheduled payments</h2></div><div class="tablewrap"><table class="table"><thead><tr><th>Bill</th><th>Category</th><th>Amount</th><th>Due date</th><th>Status</th><th>Action</th></tr></thead><tbody id="billRows"></tbody></table></div></div>
+</section>
+
+<section class="page" id="page-household">
+  <div class="toolbar"><div><h2 style="margin:0">Household</h2><div class="sub">Manage contributors and shared financial responsibilities.</div></div><button class="btn" onclick="openMember()">＋ Add member</button></div>
+  <div class="notice">Demo mode: invitations and permissions are simulated locally. A production version should use verified invitations and server-enforced role permissions.</div>
+  <div class="card"><div class="cardhead"><h2>Household members</h2><span class="pill">Nalianya household</span></div><div class="tablewrap"><table class="table"><thead><tr><th>Member</th><th>Relationship</th><th>Role</th><th>Monthly contribution</th><th></th></tr></thead><tbody id="memberRows"></tbody></table></div></div>
+</section>
+
+<section class="page" id="page-reports">
+  <div class="toolbar"><div><h2 style="margin:0">Financial reports</h2><div class="sub">A simple view of your household's money movement.</div></div><button class="btn secondary" onclick="exportCSV()">↓ Export transactions</button></div>
+  <div class="grid stats" id="reportStats"></div>
+  <div class="grid dashgrid"><div class="card"><h2>Spending by category</h2><div id="categoryReport"></div></div><div class="card"><h2>Financial snapshot</h2><div id="financialSnapshot"></div></div></div>
+</section>
+
+<section class="page" id="page-settings">
+  <div class="card"><h2>Preferences</h2>
+    <div class="settingsrow"><div><strong>Currency</strong><div class="sub">Default display currency</div></div><span class="pill">KES · Kenyan Shilling</span></div>
+    <div class="settingsrow"><div><strong>Household name</strong><div class="sub">Name shown in shared workspace</div></div><input class="search" style="max-width:220px" id="householdName" value="Nalianya household"></div>
+    <div class="settingsrow"><div><strong>Data backup</strong><div class="sub">Download a JSON copy of this demo's data</div></div><button class="btn secondary small" onclick="backupData()">Download backup</button></div>
+    <div class="settingsrow"><div><strong>Restore demo data</strong><div class="sub">Replace local records with sample data</div></div><button class="btn secondary small" onclick="resetDemo()">Restore sample</button></div>
+    <div class="settingsrow"><div><strong>Clear all local data</strong><div class="sub">Permanently remove records from this browser</div></div><button class="btn danger small" onclick="clearData()">Clear data</button></div>
+    <p class="sub" style="margin-top:18px">Prototype notice: this standalone HTML file uses browser localStorage. It does not include a live server, real authentication, cloud database, M-Pesa API, or secure multi-user access.</p>
+  </div>
+</section>
+</main>
+</div>
+
+<div class="modalback" id="modalBack" onclick="if(event.target===this)closeModal()"><div class="modal"><div class="modalhead"><h2 id="modalTitle">Add record</h2><button class="close" onclick="closeModal()">✕</button></div><div id="modalBody"></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const STORE='famfin_demo_v1';
+const sample={
+ transactions:[
+  {id:1,date:'2026-11-01',description:'Monthly salary',category:'Salary',method:'Bank',type:'income',amount:150000},
+  {id:2,date:'2026-11-02',description:'House rent',category:'Housing',method:'Bank',type:'expense',amount:25000},
+  {id:3,date:'2026-11-03',description:'Supermarket shopping',category:'Food',method:'M-Pesa',type:'expense',amount:8500},
+  {id:4,date:'2026-11-05',description:'School transport',category:'Education',method:'M-Pesa',type:'expense',amount:4500},
+  {id:5,date:'2026-11-07',description:'Fuel',category:'Transport',method:'M-Pesa',type:'expense',amount:6500},
+  {id:6,date:'2026-11-09',description:'Consultancy',category:'Freelance',method:'Bank',type:'income',amount:25000},
+  {id:7,date:'2026-11-12',description:'Electricity tokens',category:'Utilities',method:'M-Pesa',type:'expense',amount:3000},
+  {id:8,date:'2026-11-14',description:'Groceries and market',category:'Food',method:'Cash',type:'expense',amount:10000},
+  {id:9,date:'2026-11-17',description:'Internet and airtime',category:'Communication',method:'M-Pesa',type:'expense',amount:2500},
+  {id:10,date:'2026-11-19',description:'Church contribution',category:'Faith & community',method:'M-Pesa',type:'expense',amount:2000}
+ ],
+ budgets:[
+  {id:1,category:'Housing',allocated:25000},{id:2,category:'Food',allocated:20000},
+  {id:3,category:'Transport',allocated:10000},{id:4,category:'Education',allocated:15000},
+  {id:5,category:'Utilities',allocated:5000},{id:6,category:'Communication',allocated:4000},
+  {id:7,category:'Faith & community',allocated:3000},{id:8,category:'Other',allocated:8000}
+ ],
+ goals:[
+  {id:1,name:'Emergency fund',target:100000,saved:35000,date:'2027-06-30'},
+  {id:2,name:'School fees reserve',target:60000,saved:20000,date:'2027-01-05'},
+  {id:3,name:'Family holiday',target:80000,saved:12000,date:'2027-08-01'}
+ ],
+ debts:[{id:1,name:'SACCO development loan',original:180000,balance:95000,monthly:12000,due:'2026-12-05'},{id:2,name:'Mobile loan',original:20000,balance:8500,monthly:4500,due:'2026-11-29'}],
+ bills:[{id:1,name:'House rent',category:'Housing',amount:25000,due:'2026-12-01',status:'Upcoming'},{id:2,name:'Internet',category:'Communication',amount:3000,due:'2026-11-28',status:'Upcoming'},{id:3,name:'Water bill',category:'Utilities',amount:1200,due:'2026-11-30',status:'Upcoming'}],
+ members:[{id:1,name:'Simiyu',relationship:'Self',role:'Owner',contribution:85000},{id:2,name:'Partner',relationship:'Partner',role:'Contributor',contribution:65000}]
+};
+let data=load();
+function load(){try{return JSON.parse(localStorage.getItem(STORE))||structuredClone(sample)}catch(e){return JSON.parse(JSON.stringify(sample))}}
+function save(){localStorage.setItem(STORE,JSON.stringify(data));renderAll()}
+const money=n=>'KES '+Number(n||0).toLocaleString('en-KE',{maximumFractionDigits:0});
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function toast(msg){let t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),2400)}
+function showPage(p){document.querySelectorAll('.page').forEach(x=>x.classList.remove('active'));document.getElementById('page-'+p).classList.add('active');document.querySelectorAll('#nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===p));let titles={dashboard:'Good morning 👋',transactions:'Transactions',budgets:'Budgets',goals:'Savings goals',debts:'Loans & debts',bills:'Bills & reminders',household:'Household management',reports:'Financial reports',settings:'Settings'};document.getElementById('pageTitle').textContent=titles[p];if(p==='transactions')renderTransactions();window.scrollTo(0,0)}
+document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>showPage(b.dataset.page)));
+document.getElementById('periodSelect').addEventListener('change',renderDashboard);
+function totals(){let tx=data.transactions;let inc=tx.filter(t=>t.type==='income').reduce((a,t)=>a+ +t.amount,0),exp=tx.filter(t=>t.type==='expense').reduce((a,t)=>a+ +t.amount,0);return{inc,exp,bal:inc-exp}}
+function currentMonth(t){return (t.date||'').slice(0,7)==='2026-11'}
+function renderDashboard(){
+ let list=document.getElementById('periodSelect').value==='month'?data.transactions.filter(currentMonth):data.transactions;
+ let inc=list.filter(t=>t.type==='income').reduce((a,t)=>a+ +t.amount,0),exp=list.filter(t=>t.type==='expense').reduce((a,t)=>a+ +t.amount,0);
+ document.getElementById('statIncome').textContent=money(inc);document.getElementById('statExpense').textContent=money(exp);document.getElementById('statBalance').textContent=money(inc-exp);document.getElementById('statSavings').textContent=money(data.goals.reduce((a,g)=>a+ +g.saved,0));
+ let months=['Jun','Jul','Aug','Sep','Oct','Nov'],incVals=[108000,120000,115000,138000,142000,inc],expVals=[82000,91000,89000,96000,102000,exp],max=Math.max(...incVals,...expVals,1);
+ document.getElementById('cashChart').innerHTML=months.map((m,i)=>`<div class="barcol"><div style="display:flex;align-items:end;gap:4px;height:100%;width:100%;justify-content:center"><div class="bar" style="height:${incVals[i]/max*88}%"></div><div class="bar ${i===5?'current':''}" style="height:${expVals[i]/max*88}%"></div></div><span>${m}</span></div>`).join('');
+ let spentBy={};data.transactions.filter(t=>t.type==='expense'&&currentMonth(t)).forEach(t=>spentBy[t.category]=(spentBy[t.category]||0)+ +t.amount);
+ let rows=data.budgets.map(b=>{let spent=spentBy[b.category]||0,p=b.allocated?spent/b.allocated*100:0;return `<div class="progressrow"><div class="progressmeta"><span>${esc(b.category)}</span><strong>${money(spent)} / ${money(b.allocated)}</strong></div><div class="track"><div class="fill ${p>100?'warn':p>80?'warn':'good'}" style="width:${Math.min(p,100)}%"></div></div><div class="sub" style="margin-top:4px">${Math.round(p)}% used ${p>100?'· Over budget':''}</div></div>`}).join('');
+ document.getElementById('budgetHealth').innerHTML=rows||'<div class="empty">No budgets yet.</div>';
+ document.getElementById('recentTransactions').innerHTML=[...data.transactions].sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5).map(transactionHTML).join('')||'<div class="empty">No transactions yet.</div>';
+ document.getElementById('upcomingBills').innerHTML=data.bills.slice().sort((a,b)=>a.due.localeCompare(b.due)).slice(0,4).map(b=>`<div class="transaction"><div class="ticon">◷</div><div class="tinfo"><strong>${esc(b.name)}</strong><span>${esc(b.due)} · ${esc(b.category)}</span></div><div class="tamount">${money(b.amount)}</div></div>`).join('')||'<div class="empty">No upcoming bills.</div>';
+}
+function transactionHTML(t){return `<div class="transaction"><div class="ticon">${t.type==='income'?'↗':'↘'}</div><div class="tinfo"><strong>${esc(t.description)}</strong><span>${esc(t.category)} · ${esc(t.date)}</span></div><div class="tamount ${t.type==='income'?'positive':''}">${t.type==='income'?'+':'−'}${money(t.amount)}</div></div>`}
+function renderTransactions(){let q=(document.getElementById('transactionSearch')?.value||'').toLowerCase(),f=document.getElementById('typeFilter')?.value||'all';let rows=data.transactions.filter(t=>(f==='all'||t.type===f)&&[t.description,t.category,t.method].join(' ').toLowerCase().includes(q)).sort((a,b)=>b.date.localeCompare(a.date));document.getElementById('transactionRows').innerHTML=rows.map(t=>`<tr><td>${esc(t.date)}</td><td><strong>${esc(t.description)}</strong></td><td>${esc(t.category)}</td><td>${esc(t.method)}</td><td><span class="pill ${t.type==='income'?'green':'amber'}">${t.type}</span></td><td><strong>${money(t.amount)}</strong></td><td><button class="btn danger small" onclick="deleteTransaction(${t.id})">Delete</button></td></tr>`).join('')||'<tr><td colspan="7" class="empty">No matching transactions.</td></tr>'}
+function deleteTransaction(id){if(confirm('Delete this transaction?')){data.transactions=data.transactions.filter(t=>t.id!==id);save();toast('Transaction deleted')}}
+function renderBudgets(){let spend={};data.transactions.filter(t=>t.type==='expense'&&currentMonth(t)).forEach(t=>spend[t.category]=(spend[t.category]||0)+ +t.amount);let alloc=data.budgets.reduce((a,b)=>a+ +b.allocated,0),actual=Object.values(spend).reduce((a,b)=>a+b,0);document.getElementById('budgetStats').innerHTML=[['Allocated',money(alloc)],['Spent',money(actual)],['Remaining',money(alloc-actual)],['Categories',data.budgets.length]].map(x=>`<div class="card"><div class="sub">${x[0]}</div><div class="amount">${x[1]}</div></div>`).join('');document.getElementById('budgetRows').innerHTML=data.budgets.map(b=>{let s=spend[b.category]||0,p=b.allocated?s/b.allocated*100:0;return `<div class="progressrow"><div class="progressmeta"><strong>${esc(b.category)}</strong><span>${money(s)} spent of ${money(b.allocated)} <button class="btn secondary small" onclick="editBudget(${b.id})">Edit</button></span></div><div class="track"><div class="fill ${p>100?'warn':'good'}" style="width:${Math.min(p,100)}%"></div></div><div class="sub">${Math.round(p)}% utilized · ${p>100?money(s-b.allocated)+' over':money(b.allocated-s)+' remaining'}</div></div>`}).join('')||'<div class="empty">Create your first budget allocation.</div>'}
+function renderGoals(){document.getElementById('goalList').innerHTML=data.goals.map(g=>{let p=g.target?Math.min(100,g.saved/g.target*100):0;return `<div class="card goal"><div class="goalhead"><div><strong>${esc(g.name)}</strong><div class="sub">Target date: ${esc(g.date||'Not set')}</div></div><span class="pill green">${Math.round(p)}%</span></div><div class="amount">${money(g.saved)} <span class="sub">of ${money(g.target)}</span></div><div class="track"><div class="fill good" style="width:${p}%"></div></div><div class="progressmeta" style="margin-top:12px"><span>${money(g.target-g.saved)} to go</span><button class="btn small" onclick="contribute(${g.id})">＋ Add savings</button></div></div>`}).join('')||'<div class="card empty">No goals created yet.</div>'}
+function renderDebts(){let total=data.debts.reduce((a,d)=>a+ +d.balance,0);document.getElementById('debtTotal').textContent=money(total)+' outstanding';document.getElementById('debtRows').innerHTML=data.debts.map(d=>`<tr><td><strong>${esc(d.name)}</strong></td><td>${money(d.original)}</td><td>${money(d.balance)}</td><td>${money(d.monthly)}</td><td>${esc(d.due)}</td><td><button class="btn secondary small" onclick="repay(${d.id})">Record repayment</button></td></tr>`).join('')||'<tr><td colspan="6" class="empty">No loans recorded.</td></tr>'}
+function renderBills(){document.getElementById('billRows').innerHTML=data.bills.map(b=>`<tr><td><strong>${esc(b.name)}</strong></td><td>${esc(b.category)}</td><td>${money(b.amount)}</td><td>${esc(b.due)}</td><td><span class="pill ${b.status==='Paid'?'green':'amber'}">${esc(b.status)}</span></td><td>${b.status!=='Paid'?`<button class="btn secondary small" onclick="payBill(${b.id})">Mark paid</button>`:'—'}</td></tr>`).join('')||'<tr><td colspan="6" class="empty">No bills scheduled.</td></tr>'}
+function renderHousehold(){document.getElementById('memberRows').innerHTML=data.members.map(m=>`<tr><td><strong>${esc(m.name)}</strong></td><td>${esc(m.relationship)}</td><td><span class="pill">${esc(m.role)}</span></td><td>${money(m.contribution)}</td><td><button class="btn danger small" onclick="removeMember(${m.id})">Remove</button></td></tr>`).join('')}
+function renderReports(){let {inc,exp,bal}=totals();document.getElementById('reportStats').innerHTML=[['All-time income',money(inc)],['All-time expenses',money(exp)],['Net cash flow',money(bal)],['Outstanding debt',money(data.debts.reduce((a,d)=>a+ +d.balance,0))]].map(x=>`<div class="card"><div class="sub">${x[0]}</div><div class="amount">${x[1]}</div></div>`).join('');let cats={};data.transactions.filter(t=>t.type==='expense').forEach(t=>cats[t.category]=(cats[t.category]||0)+ +t.amount);let total=Object.values(cats).reduce((a,b)=>a+b,0);document.getElementById('categoryReport').innerHTML=Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([c,v])=>`<div class="progressrow"><div class="progressmeta"><span>${esc(c)}</span><strong>${money(v)}</strong></div><div class="track"><div class="fill" style="width:${total?v/total*100:0}%"></div></div></div>`).join('')||'<div class="empty">No expenses recorded.</div>';document.getElementById('financialSnapshot').innerHTML=`<div class="progressrow"><div class="progressmeta"><span>Cash flow</span><strong>${money(bal)}</strong></div><div class="sub">Total recorded income less expenses</div></div><div class="progressrow"><div class="progressmeta"><span>Savings goals</span><strong>${money(data.goals.reduce((a,g)=>a+ +g.saved,0))}</strong></div></div><div class="progressrow"><div class="progressmeta"><span>Debt outstanding</span><strong>${money(data.debts.reduce((a,d)=>a+ +d.balance,0))}</strong></div></div><div class="progressrow"><div class="progressmeta"><span>Scheduled bills</span><strong>${money(data.bills.filter(b=>b.status!=='Paid').reduce((a,b)=>a+ +b.amount,0))}</strong></div></div>`}
+function renderAll(){renderDashboard();renderTransactions();renderBudgets();renderGoals();renderDebts();renderBills();renderHousehold();renderReports()}
+function openModal(title,body){document.getElementById('modalTitle').textContent=title;document.getElementById('modalBody').innerHTML=body;document.getElementById('modalBack').classList.add('show')}
+function closeModal(){document.getElementById('modalBack').classList.remove('show')}
+function formField(label,name,type='text',value='',opts=''){return `<div class="field"><label>${label}</label>${type==='select'?`<select name="${name}" class="fieldselect">${opts}</select>`:`<input name="${name}" type="${type}" value="${esc(value)}" required>`}</div>`}
+const transactionCategories={
+ expense:['Housing & rent','Food & groceries','Transport & fuel','Education','Utilities','Healthcare','Communication','Family support','Faith & community','Personal care','Entertainment','Insurance','Debt repayment','Shopping','Other expenses'],
+ income:['Salary & wages','Freelance / consultancy','Business income','Rental income','Investment returns','Gifts & support','Agricultural income','Other income']
+};
+function updateTransactionCategories(type){
+ const category=document.querySelector('#recordForm select[name="category"]');
+ if(!category)return;
+ const options=transactionCategories[type]||transactionCategories.expense;
+ const previous=category.value;
+ category.innerHTML=options.map(x=>`<option value="${x}">${x}</option>`).join('');
+ if(options.includes(previous))category.value=previous;
+}
+function openTransaction(){openModal('Add transaction',`<form id="recordForm" onsubmit="submitTransaction(event)"><div class="formgrid">${formField('Transaction type','type','select','','<option value="expense">Expense</option><option value="income">Income</option>')}${formField('Amount (KES)','amount','number')}${formField('Description','description')}<div class="field"><label>Category</label><select name="category" class="fieldselect">${transactionCategories.expense.map(x=>`<option value="${x}">${x}</option>`).join('')}</select></div>${formField('Payment method','method','select','','<option>M-Pesa</option><option>Bank</option><option>Cash</option><option>Card</option><option>Other</option>')}${formField('Date','date','date',new Date().toISOString().slice(0,10))}</div><div class="modalactions"><button type="button" class="btn secondary" onclick="closeModal()">Cancel</button><button class="btn">Save transaction</button></div></form>`);document.querySelector('#recordForm select[name="type"]').addEventListener('change',e=>updateTransactionCategories(e.target.value));}
+function submitTransaction(e){e.preventDefault();let f=new FormData(e.target);data.transactions.push({id:Date.now(),type:f.get('type'),amount:+f.get('amount'),description:f.get('description'),category:f.get('category'),method:f.get('method'),date:f.get('date')});save();closeModal();toast('Transaction saved')}
+function openBudget(){openModal('Set budget allocation',`<form onsubmit="submitBudget(event)"><div class="formgrid">${formField('Category','category','select','',''+['Housing','Food','Transport','Education','Utilities','Healthcare','Communication','Family support','Faith & community','Other'].map(x=>`<option>${x}</option>`).join(''))}${formField('Allocated amount (KES)','allocated','number')}</div><div class="modalactions"><button type="button" class="btn secondary" onclick="closeModal()">Cancel</button><button class="btn">Save allocation</button></div></form>`)}
+function submitBudget(e){e.preventDefault();let f=new FormData(e.target),old=data.budgets.find(b=>b.category===f.get('category'));if(old)old.allocated=+f.get('allocated');else data.budgets.push({id:Date.now(),category:f.get('category'),allocated:+f.get('allocated')});save();closeModal();toast('Budget updated')}
+function editBudget(id){let b=data.budgets.find(x=>x.id===id);openModal('Edit allocation',`<form onsubmit="event.preventDefault();let v=+this.amount.value;data.budgets.find(x=>x.id===${id}).allocated=v;save();closeModal();toast('Budget updated')"><div class="field"><label>Allocated amount (KES)</label><input name="amount" type="number" value="${b.allocated}" required></div><div class="modalactions"><button type="button" class="btn secondary" onclick="closeModal()">Cancel</button><button class="btn">Update</button></div></form>`)}
+function openGoal(){openModal('Create savings goal',`<form onsubmit="submitGoal(event)"><div class="formgrid">${formField('Goal name','name')}${formField('Target amount (KES)','target','number')}${formField('Already saved (KES)','saved','number','0')}${formField('Target date','date','date','2027-06-30')}</div><div class="modalactions"><button type="button" class="btn secondary" onclick="closeModal()">Cancel</button><button class="btn">Create goal</button></div></form>`)}
+function submitGoal(e){e.preventDefault();let f=new FormData(e.target);data.goals.push({id:Date.now(),name:f.get('name'),target:+f.get('target'),saved:+f.get('saved'),date:f.get('date')});save();closeModal();toast('Savings goal created')}
+function contribute(id){openModal('Add savings contribution',`<form onsubmit="event.preventDefault();let a=+this.amount.value;data.goals.find(g=>g.id===${id}).saved+=a;save();closeModal();toast('Savings contribution added')"><div class="field"><label>Contribution amount (KES)</label><input name="amount" type="number" min="1" required></div><div class="modalactions"><button type="button" class="btn secondary" onclick="closeModal()">Cancel</button><button class="btn">Add contribution</button></div></form>`)}
+function openDebt(){openModal('Add loan or debt',`<form onsubmit="submitDebt(event)"><div class="formgrid">${formField('Loan / provider name','name')}${formField('Original amount (KES)','original','number')}${formField('Outstanding balance (KES)','balance','number')}${formField('Monthly repayment (KES)','monthly','number')}${formField('Next due date','due','date')}</div><div class="modalactions"><button type="button" class="btn secondary" onclick="closeModal()">Cancel</button><button class="btn">Save loan</button></div></form>`)}
+function submitDebt(e){e.preventDefault();let f=new FormData(e.target);data.debts.push({id:Date.now(),name:f.get('name'),original:+f.get('original'),balance:+f.get('balance'),monthly:+f.get('monthly'),due:f.get('due')});save();closeModal();toast('Loan saved')}
+function repay(id){let d=data.debts.find(x=>x.id===id);openModal('Record loan repayment',`<p class="sub">Current balance: ${money(d.balance)}</p><form onsubmit="event.preventDefault();let a=+this.amount.value;if(a>d.balance){alert('Repayment cannot exceed outstanding balance in this demo.');return}d.balance-=a;save();closeModal();toast('Repayment recorded')"><div class="field"><label>Repayment amount (KES)</label><input name="amount" type="number" min="1" max="${d.balance}" required></div><div class="modalactions"><button type="button" class="btn secondary" onclick="closeModal()">Cancel</button><button class="btn">Record repayment</button></div></form>`)}
+function openBill(){openModal('Add scheduled bill',`<form onsubmit="submitBill(event)"><div class="formgrid">${formField('Bill name','name')}${formField('Category','category','select','','<option>Housing</option><option>Utilities</option><option>Education</option><option>Communication</option><option>Debt</option><option>Other</option>')}${formField('Amount (KES)','amount','number')}${formField('Due date','due','date')}</div><div class="modalactions"><button type="button" class="btn secondary" onclick="closeModal()">Cancel</button><button class="btn">Save bill</button></div></form>`)}
+function submitBill(e){e.preventDefault();let f=new FormData(e.target);data.bills.push({id:Date.now(),name:f.get('name'),category:f.get('category'),amount:+f.get('amount'),due:f.get('due'),status:'Upcoming'});save();closeModal();toast('Bill added')}
+function payBill(id){let b=data.bills.find(x=>x.id===id);b.status='Paid';save();toast('Bill marked as paid')}
+function openMember(){openModal('Add household member',`<form onsubmit="submitMember(event)"><div class="formgrid">${formField('Member name','name')}${formField('Relationship','relationship','select','','<option>Partner</option><option>Child</option><option>Parent</option><option>Relative</option><option>Other</option>')}${formField('Role','role','select','','<option>Contributor</option><option>Viewer</option><option>Administrator</option>')}${formField('Monthly contribution (KES)','contribution','number','0')}</div><div class="modalactions"><button type="button" class="btn secondary" onclick="closeModal()">Cancel</button><button class="btn">Add member</button></div></form>`)}
+function submitMember(e){e.preventDefault();let f=new FormData(e.target);data.members.push({id:Date.now(),name:f.get('name'),relationship:f.get('relationship'),role:f.get('role'),contribution:+f.get('contribution')});save();closeModal();toast('Member added')}
+function removeMember(id){if(confirm('Remove this demo member?')){data.members=data.members.filter(m=>m.id!==id);save()}}
+function exportCSV(){let rows=[['Date','Description','Type','Category','Payment method','Amount'],...data.transactions.map(t=>[t.date,t.description,t.type,t.category,t.method,t.amount])];let csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(',')).join('\n');download(csv,'famfin-transactions.csv','text/csv');}
+function backupData(){download(JSON.stringify(data,null,2),'famfin-backup.json','application/json')}
+function download(content,name,type){let a=document.createElement('a'),url=URL.createObjectURL(new Blob([content],{type}));a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
+function resetDemo(){if(confirm('Restore the original sample data? This replaces current browser data.')){data=JSON.parse(JSON.stringify(sample));save();toast('Sample data restored')}}
+function clearData(){if(confirm('Permanently clear all FamFin data stored in this browser?')){localStorage.removeItem(STORE);data={transactions:[],budgets:[],goals:[],debts:[],bills:[],members:[]};save();toast('Local data cleared')}}
+document.getElementById('householdName').addEventListener('change',e=>toast('Household name preference updated (demo only)'));
+document.getElementById('dateLabel').textContent=new Date().toLocaleDateString('en-KE',{weekday:'long',day:'numeric',month:'long',year:'numeric'}).toUpperCase();
+renderAll();
+
+// Theme preference is stored separately from financial demo data.
+function applyTheme(theme){
+  const chosen = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', chosen);
+  const icon = document.getElementById('themeIcon');
+  const label = document.getElementById('themeLabel');
+  const toggle = document.getElementById('themeToggle');
+  if(icon) icon.textContent = chosen === 'dark' ? '☀' : '☾';
+  if(label) label.textContent = chosen === 'dark' ? 'Light mode' : 'Dark mode';
+  if(toggle) toggle.setAttribute('aria-label', chosen === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
+  try{localStorage.setItem('famfin_theme', chosen)}catch(e){}
+}
+function toggleTheme(){
+  const current = document.documentElement.getAttribute('data-theme') || 'light';
+  applyTheme(current === 'dark' ? 'light' : 'dark');
+}
+(function initTheme(){
+  let saved = 'light';
+  try{saved = localStorage.getItem('famfin_theme') || 'light'}catch(e){}
+  applyTheme(saved);
+})();
+
+</script>
+</body></html>

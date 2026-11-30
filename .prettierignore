@@ -1,0 +1,9 @@
+pnpm-lock.yaml
+prototype
+dist
+node_modules
+docs/reference-screenshots
+AGENTS.md
+README.md
+docs/0*.md
+prompts

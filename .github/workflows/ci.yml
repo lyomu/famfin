@@ -1,0 +1,43 @@
+name: CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: famfin, POSTGRES_PASSWORD: ci_only, POSTGRES_DB: famfin }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U famfin" --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      DATABASE_URL: postgresql://famfin:ci_only@127.0.0.1:5432/famfin
+      REDIS_URL: redis://127.0.0.1:6379
+      APP_BASE_URL: http://localhost:5173
+      API_BASE_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm build
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Integration tests (real PostgreSQL + Redis)
+        run: |
+          pnpm --filter @famfin/api test:integration
+          pnpm --filter @famfin/worker test:integration
+      - name: Dependency audit (high+)
+        run: pnpm audit --audit-level high --prod
