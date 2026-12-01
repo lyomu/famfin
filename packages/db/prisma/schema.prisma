@@ -300,6 +300,20 @@ model ProviderEvent {
   @@map("provider_events")
 }
 
+/// A documented preservation exception. Jobs exclude an active direct or household hold.
+model RetentionHold {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  subjectType String @map("subject_type")
+  subjectId String @map("subject_id") @db.Uuid
+  reason String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  expiresAt DateTime? @map("expires_at") @db.Timestamptz(6)
+  releasedAt DateTime? @map("released_at") @db.Timestamptz(6)
+
+  @@index([subjectType, subjectId, releasedAt])
+  @@map("retention_holds")
+}
+
 model AuditEvent {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   occurredAt  DateTime @default(now()) @map("occurred_at") @db.Timestamptz(6)

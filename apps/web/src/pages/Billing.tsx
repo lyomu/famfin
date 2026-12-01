@@ -15,11 +15,12 @@ import { Card, ErrorState, FormField, Modal, Skeleton, kes } from '../components
 
 export function BillingPage({ hid, status }: { hid: string; status: BillingStatus }) {
   const qc = useQueryClient();
-  const plans = useQuery({ queryKey: ['billing-plans', hid], queryFn: billingPlans });
+  const plans = useQuery({ queryKey: ['billing-plans', hid], queryFn: billingPlans, retry: false });
   const invoices = useQuery({
     queryKey: ['billing-invoices', hid],
     queryFn: billingInvoices,
     enabled: status.canManageBilling,
+    retry: false,
   });
   const [plan, setPlan] = useState<Plan['code']>('monthly');
   const [phone, setPhone] = useState('');
@@ -179,7 +180,7 @@ export function BillingPage({ hid, status }: { hid: string; status: BillingStatu
               never store your M-Pesa PIN.
             </p>
             {plans.data?.map((p) => (
-              <label key={p.code} className="field">
+              <label key={p.code} className="billing-plan-option">
                 <input
                   type="radio"
                   name="billing-plan"

@@ -29,6 +29,14 @@ jobs:
       API_BASE_URL: http://localhost:3000
       SMTP_HOST: 127.0.0.1
       SMTP_PORT: '1025'
+      JWT_ACCESS_SECRET: ci-only-jwt-access-secret-placeholder-0001
+      REFRESH_TOKEN_PEPPER: ci-only-refresh-token-pepper-placeholder-0002
+      OTP_HMAC_SECRET: ci-only-otp-hmac-secret-placeholder-000003
+      ENABLE_FAKE_PROVIDERS: 'true'
+      EMAIL_PROVIDER: smtp-local
+      BILLING_PROVIDER: fake
+      MPESA_ENV: sandbox
+      BROWSER_CHANNEL: chromium
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -39,6 +47,7 @@ jobs:
       - run: pnpm lint
       - run: pnpm build
       - run: pnpm typecheck
+      - run: pnpm typecheck:e2e
       - run: pnpm test
       - name: Migration rehearsal (empty database → latest)
         run: pnpm db:deploy
@@ -48,5 +57,9 @@ jobs:
         run: |
           pnpm --filter @famfin/api test:integration
           pnpm --filter @famfin/worker test:integration
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Browser E2E (local fake billing only)
+        run: pnpm e2e
       - name: Dependency audit (high+)
         run: pnpm audit --audit-level high

@@ -109,6 +109,26 @@ describe('profile and household rename', () => {
     );
   });
 
+  test('GET /users/me/export.json is limited to the authenticated user and carries no secrets', async () => {
+    const a = await registerUser(ctx);
+    const b = await registerUser(ctx);
+    const r = await a.b.call('GET', '/users/me/export.json');
+    assert.equal(r.status, 200, JSON.stringify(r.body));
+    assert.equal(r.headers.get('cache-control'), 'no-store');
+    assert.equal(r.body.profile.id, a.userId);
+    assert.equal(r.body.memberships.length, 1);
+    assert.equal(r.body.memberships[0].householdId, a.householdId);
+    assert.equal(r.body.memberships[0].role, 'owner');
+    const text = JSON.stringify(r.body);
+    // Never the other user's data, and never a secret/hash/token field under any casing.
+    assert.ok(!text.includes(b.userId));
+    assert.ok(!/passwordHash|password_hash|refreshToken|accessToken|secret|otp/i.test(text));
+    assert.equal((await ctx.browser().call('GET', '/users/me/export.json')).status, 401);
+    const audits = await ctx.db.$queryRaw<{ m: string }[]>`
+      SELECT metadata::text m FROM audit_events WHERE actor_user_id=${a.userId}::uuid AND action='user.export'`;
+    assert.equal(audits.length, 1);
+  });
+
   test('PATCH /household: owner/admin only; 402 when past_due; audit without the name', async () => {
     const h = await household(ctx);
     const rename = (m: { b: any }, name: string) =>

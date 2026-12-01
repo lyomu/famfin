@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   Inject,
   Param,
@@ -92,6 +93,46 @@ export class UsersController {
       userAgent: s.userAgent,
       current: s.familyId === a.familyId,
     }));
+  }
+
+  @Get('export.json')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Export your own profile and household membership data' })
+  async exportOwnData(@Req() req: AppRequest) {
+    const a = auth(req);
+    const user = await this.prisma.db.user.findUniqueOrThrow({
+      where: { id: a.userId },
+      select: { id: true, email: true, fullName: true, emailVerifiedAt: true, createdAt: true },
+    });
+    const memberships = await this.prisma.db.householdMember.findMany({
+      where: { userId: a.userId },
+      select: {
+        householdId: true,
+        role: true,
+        status: true,
+        relationship: true,
+        monthlyContribution: true,
+        joinedAt: true,
+        removedAt: true,
+      },
+      orderBy: { joinedAt: 'asc' },
+    });
+    await this.audit.record({
+      action: 'user.export',
+      outcome: 'success',
+      actorUserId: a.userId,
+      requestId: req.id,
+      metadata: { membershipCount: memberships.length },
+    });
+    return {
+      schemaVersion: 1,
+      generatedAt: this.clock.now().toISOString(),
+      profile: user,
+      memberships: memberships.map((m) => ({
+        ...m,
+        monthlyContribution: m.monthlyContribution.toFixed(2),
+      })),
+    };
   }
 
   @Patch()

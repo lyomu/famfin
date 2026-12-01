@@ -244,7 +244,8 @@ function Shell({
   const qc = useQueryClient(),
     navigate = useNavigate();
   const [theme, setTheme] = useState<Theme>(readTheme),
-    [toast, setToast] = useState('');
+    [toast, setToast] = useState(''),
+    [switching, setSwitching] = useState(false);
   const household = user.households.find((h) => h.active);
   const hid = household?.householdId ?? '';
   const billing = useQuery({
@@ -270,15 +271,21 @@ function Shell({
     return () => clearInterval(t);
   }, []);
   async function change(id: string) {
+    const routeAtSwitch = window.location.pathname;
+    setSwitching(true);
     try {
       await switchHousehold(id);
       // Drop every cached finance result of the previous household, but keep the observed ['me']
       // query (clear() would detach the mounted component from it and leave the UI on the old role).
       qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' });
-      navigate('/');
+      // A user may navigate while the switch request is in flight. Do not override that route
+      // after the response arrives; every page query is keyed by the newly selected household.
+      if (window.location.pathname === routeAtSwitch) navigate('/');
       await qc.invalidateQueries({ queryKey: ['me'] });
     } catch (e) {
       setToast(errorText(e));
+    } finally {
+      setSwitching(false);
     }
   }
   async function signout() {
@@ -420,8 +427,10 @@ function Shell({
             <Link to="/billing">Review billing</Link>
           </p>
         )}
-        {['expired', 'canceled'].includes(billing.data?.entitlement?.status ?? '') &&
-        !['/settings', '/billing'].includes(location.pathname) ? (
+        {switching ? (
+          <Skeleton />
+        ) : ['expired', 'canceled'].includes(billing.data?.entitlement?.status ?? '') &&
+          !['/settings', '/billing'].includes(location.pathname) ? (
           <section className="card">
             <h1>Subscription ended</h1>
             <p>

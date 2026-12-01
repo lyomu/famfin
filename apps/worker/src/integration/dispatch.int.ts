@@ -6,7 +6,7 @@ import { loadEnv } from '@famfin/config';
 import { createPrisma } from '@famfin/db';
 import { seal, SmtpLocalProvider } from '@famfin/mail';
 import type { MailMessage, MailProvider } from '@famfin/mail';
-import { dispatchOutboxEvent } from '../dispatch.js';
+import { dispatchOutboxEvent, dueEventIds } from '../dispatch.js';
 import type { DispatchDeps } from '../dispatch.js';
 
 /** Requires real PostgreSQL and Mailpit (pnpm services:up). Fails, never skips, if they are down. */
@@ -258,5 +258,43 @@ describe('real SMTP delivery to Mailpit', () => {
     ).json();
     assert.match(msg.Text, new RegExp(code));
     assert.equal(msg.From.Address, 'notifications@famfin.app');
+  });
+});
+
+describe('due event selection priority', () => {
+  async function backlogEvent(hoursAgo: number, type = 'email.test_backlog') {
+    return prisma.outboxEvent.create({
+      data: { type, availableAt: new Date(Date.now() - hoursAgo * 3_600_000) },
+    });
+  }
+
+  test('a large older backlog never starves pending payment receipts, which are capped at ten, oldest first', async () => {
+    // Earlier billing fixtures elsewhere in this suite can leave their own pending receipts
+    // behind; remove them (and any notification_log children) so this test's counts are exact.
+    const stale = await prisma.outboxEvent.findMany({
+      where: { type: { in: ['email.payment_receipt', 'email.test_backlog'] }, status: 'pending' },
+      select: { id: true },
+    });
+    await prisma.notificationLog.deleteMany({
+      where: { outboxEventId: { in: stale.map((r) => r.id) } },
+    });
+    await prisma.outboxEvent.deleteMany({ where: { id: { in: stale.map((r) => r.id) } } });
+
+    // More than the 50-id selection window, and all older than every receipt below.
+    await Promise.all(Array.from({ length: 60 }, (_, i) => backlogEvent(400 - i)));
+    const receipts = await Promise.all(
+      Array.from({ length: 12 }, (_, i) => backlogEvent(12 - i, 'email.payment_receipt')),
+    );
+    const ids = await dueEventIds(prisma, new Date(), 50);
+
+    const selected = receipts.filter((r) => ids.includes(r.id));
+    assert.equal(selected.length, 10, 'receipts are capped at ten per selection cycle');
+    const newestTwo = receipts.slice(-2).map((r) => r.id);
+    for (const id of newestTwo)
+      assert.ok(!ids.includes(id), 'the two newest receipts must lose to older ones, not win');
+    assert.ok(
+      selected.length === 10 && newestTwo.every((id) => !ids.includes(id)),
+      'the oldest pending receipts are prioritized over newer ones',
+    );
   });
 });

@@ -5,6 +5,8 @@ import { FakeBillingProvider, loadEnv } from '@famfin/config';
 import { createPrisma, Prisma } from '@famfin/db';
 import { Redis } from 'ioredis';
 import { reconcileBilling } from '../billing.js';
+import { dispatchOutboxEvent } from '../dispatch.js';
+import type { MailMessage, MailProvider } from '@famfin/mail';
 
 const env = loadEnv({
   ...process.env,
@@ -248,4 +250,89 @@ test('merchant, currency and receipt evidence must match independently', async (
       kind,
     );
   }
+});
+
+test('out-of-order late success after verified failure stays in reconciliation', async () => {
+  const f = await fixture('001');
+  await reconcileBilling({ prisma, redis, env, clock });
+  assert.equal(
+    (await prisma.invoice.findUniqueOrThrow({ where: { id: f.invoice.id } })).status,
+    'failed',
+  );
+  const redisKey = `${env.REDIS_KEY_PREFIX}billing:fake:${f.ids.checkoutId}`;
+  const value = JSON.parse((await redis.get(redisKey))!) as Record<string, string>;
+  value.suffix = '000';
+  await redis.set(redisKey, JSON.stringify(value));
+  await prisma.providerEvent.create({
+    data: {
+      provider: 'fake',
+      checkoutRequestId: f.ids.checkoutId,
+      dedupeHash: randomUUID(),
+      payload: {},
+    },
+  });
+  await reconcileBilling({ prisma, redis, env, clock });
+  assert.equal(
+    (await prisma.invoice.findUniqueOrThrow({ where: { id: f.invoice.id } })).status,
+    'failed',
+  );
+  assert.equal(
+    (await prisma.subscription.findUniqueOrThrow({ where: { householdId: f.household.id } }))
+      .version,
+    0,
+  );
+  assert.equal(
+    await prisma.auditEvent.count({
+      where: { action: 'billing.late_success_reconciliation', targetId: f.attempt.id },
+    }),
+    1,
+  );
+});
+
+test('payment receipt queued for a changed Owner is skipped at send time', async () => {
+  const f = await fixture('000');
+  await reconcileBilling({ prisma, redis, env, clock });
+  const receipt = await prisma.outboxEvent.findFirstOrThrow({
+    where: { dedupeKey: `payment_receipt:${f.invoice.id}` },
+  });
+  const replacement = await prisma.user.create({
+    data: {
+      email: `replacement.${randomUUID()}@example.test`,
+      passwordHash: 'x',
+      fullName: 'Replacement',
+      emailVerifiedAt: time,
+    },
+  });
+  await prisma.householdMember.create({
+    data: { householdId: f.household.id, userId: replacement.id, role: 'administrator' },
+  });
+  await prisma.household.update({
+    where: { id: f.household.id },
+    data: { ownerUserId: replacement.id },
+  });
+  const sent: MailMessage[] = [];
+  const capture: MailProvider = {
+    name: 'capture',
+    async send(message) {
+      sent.push(message);
+      return { providerMessageId: 'captured' };
+    },
+  };
+  const outcome = await dispatchOutboxEvent(
+    {
+      prisma,
+      provider: capture,
+      now: () => time,
+      otpHmacSecret: env.OTP_HMAC_SECRET,
+      appBaseUrl: env.APP_BASE_URL,
+      from: env.EMAIL_FROM_ADDRESS,
+    },
+    receipt.id,
+  );
+  assert.equal(outcome, 'skipped');
+  assert.equal(sent.length, 0);
+  assert.equal(
+    (await prisma.outboxEvent.findUniqueOrThrow({ where: { id: receipt.id } })).status,
+    'expired',
+  );
 });

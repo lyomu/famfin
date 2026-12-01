@@ -45,6 +45,14 @@ test.describe('Phase 4 settings', () => {
     await page.getByRole('button', { name: 'Save household' }).click();
     await expect(page.getByText('Wanjiru home').first()).toBeVisible();
 
+    // D10 personal data export: downloads JSON, authenticated, no native dialog
+    const [download] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByRole('button', { name: 'Download my data' }).click(),
+    ]);
+    expect(download.suggestedFilename()).toBe('famfin-my-data.json');
+    await expect(page.locator('p[role=status]')).toContainText('export is ready');
+
     // Persisted server-side: survives a reload
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Settings', level: 1 })).toBeVisible();

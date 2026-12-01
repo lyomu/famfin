@@ -28,7 +28,9 @@ export default defineConfig({
   webServer: {
     command: 'node scripts/e2e-stack.mjs',
     url: 'http://localhost:3000/api/v1/health/ready',
-    reuseExistingServer: true,
+    // A reused developer API can have different auth limits, provider mode, DB or Redis prefix.
+    // The E2E stack must own the server so its fixtures and rate limits are deterministic.
+    reuseExistingServer: false,
     timeout: 120_000,
     stdout: 'pipe',
   },

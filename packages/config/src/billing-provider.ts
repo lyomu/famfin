@@ -56,6 +56,8 @@ export class FakeBillingProvider implements BillingProvider {
     const checkoutId = `fake-${randomUUID()}`;
     const merchantId = `fake-merchant-${randomUUID()}`;
     const suffix = input.phone.slice(-3);
+    // Local-only fault injection: model an initiation whose outcome cannot be confirmed.
+    if (suffix === '006') throw new Error('fake_initiation_unconfirmed');
     await this.redis.set(
       fakeKey(this.env, checkoutId),
       JSON.stringify({

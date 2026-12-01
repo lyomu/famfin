@@ -7,6 +7,7 @@ import { dispatchOutboxEvent, dueEventIds } from './dispatch.js';
 import { reconcileBilling, sweepBilling } from './billing.js';
 import { handleSystemJob, SYSTEM_QUEUE } from './system-queue.js';
 import { sweepBills, sweepBudgets, sweepTrials, systemWorkerClock } from './notifications.js';
+import { sweepRetention } from './retention.js';
 
 const OUTBOX_QUEUE = 'outbox';
 const POLL_MS = 2000;
@@ -56,6 +57,12 @@ await systemQueue.upsertJobScheduler(
   { pattern: '0 15 6 * * *', tz: 'Africa/Nairobi' },
   { name: 'billing-daily', data: {} },
 );
+if (env.RETENTION_JOBS_ENABLED)
+  await systemQueue.upsertJobScheduler(
+    'retention-daily',
+    { pattern: '0 30 3 * * *', tz: 'Africa/Nairobi' },
+    { name: 'retention-daily', data: {} },
+  );
 const systemWorker = new Worker(
   SYSTEM_QUEUE,
   async (job) => {
@@ -64,6 +71,10 @@ const systemWorker = new Worker(
     if (job.name === 'budget-daily') return sweepBudgets(prisma, systemWorkerClock);
     if (job.name === 'billing-reconcile') return reconcileBilling(billingDeps);
     if (job.name === 'billing-daily') return sweepBilling(billingDeps);
+    if (job.name === 'retention-daily') {
+      if (!env.RETENTION_JOBS_ENABLED) return 'disabled';
+      return sweepRetention(prisma, systemWorkerClock.now());
+    }
     return handleSystemJob(job);
   },
   {

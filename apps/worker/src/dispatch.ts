@@ -361,6 +361,19 @@ export async function dueEventIds(prisma: PrismaClient, now: Date, limit = 50): 
     select: { id: true },
   });
   const ids = otp.map((r) => r.id);
+  // A large older backlog must not indefinitely delay mandatory paid receipts.
+  const receipts = await prisma.outboxEvent.findMany({
+    where: {
+      status: 'pending',
+      type: 'email.payment_receipt',
+      availableAt: { lte: now },
+      id: { notIn: ids },
+    },
+    orderBy: { availableAt: 'asc' },
+    take: Math.min(10, limit - ids.length),
+    select: { id: true },
+  });
+  ids.push(...receipts.map((r) => r.id));
   const rest = await prisma.outboxEvent.findMany({
     where: { status: 'pending', availableAt: { lte: now }, id: { notIn: ids } },
     orderBy: { availableAt: 'asc' },

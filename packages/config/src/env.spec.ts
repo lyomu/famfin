@@ -17,6 +17,12 @@ test('accepts a valid development environment with defaults', () => {
   assert.equal(env.NODE_ENV, 'development');
   assert.equal(env.TRIAL_LENGTH_DAYS, 30);
   assert.equal(env.ENABLE_FAKE_PROVIDERS, false);
+  assert.equal(env.RETENTION_JOBS_ENABLED, false);
+});
+
+test('D10 retention jobs are off by default and only turn on when explicitly set', () => {
+  assert.equal(loadEnv(base).RETENTION_JOBS_ENABLED, false);
+  assert.equal(loadEnv({ ...base, RETENTION_JOBS_ENABLED: 'true' }).RETENTION_JOBS_ENABLED, true);
 });
 
 test('rejects missing required variables without echoing values', () => {

@@ -124,6 +124,26 @@ test('concurrent requests keep one pending invoice and one open attempt', async 
   );
 });
 
+test('unconfirmed initiation remains pending and a retry cannot risk a second charge', async () => {
+  const { b, householdId } = await registerUser(ctx);
+  const failed = await b.call('POST', '/billing/subscribe', {
+    body: { planCode: 'monthly', phone: '0700000006' },
+    headers: { 'Idempotency-Key': key() },
+  });
+  assert.equal(failed.status, 503);
+  assert.equal(failed.body.code, 'payment_initiation_unconfirmed');
+  const invoice = await ctx.db.invoice.findFirstOrThrow({ where: { householdId: householdId! } });
+  const attempt = await ctx.db.paymentAttempt.findFirstOrThrow({
+    where: { invoiceId: invoice.id },
+  });
+  assert.equal(invoice.status, 'pending');
+  assert.equal(attempt.status, 'reconciling');
+  assert.equal(attempt.checkoutRequestId, null);
+  const retry = await b.call('POST', '/billing/retry', { headers: { 'Idempotency-Key': key() } });
+  assert.equal(retry.status, 409);
+  assert.equal(await ctx.db.paymentAttempt.count({ where: { invoiceId: invoice.id } }), 1);
+});
+
 test('billing roles, active membership and Owner recovery across effective states', async () => {
   const owner = await registerUser(ctx);
   const other = await registerUser(ctx);

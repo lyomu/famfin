@@ -39,6 +39,8 @@ const schema = z
     SWAGGER_ENABLED: bool,
     /** Local fake providers (mail/payments). Must never be enabled in production. */
     ENABLE_FAKE_PROVIDERS: bool,
+    /** D10 purge scheduler; off until migration, holds and restore procedures are reviewed. */
+    RETENTION_JOBS_ENABLED: bool,
     /** Server-held secrets (Phase 1). Each must be >= 32 chars and distinct. */
     JWT_ACCESS_SECRET: secret,
     REFRESH_TOKEN_PEPPER: secret,

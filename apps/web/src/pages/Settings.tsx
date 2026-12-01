@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { errorText, fieldErrorsOf } from '../api/client';
+import { download, errorText, fieldErrorsOf } from '../api/client';
 import { household, renameHousehold } from '../api/households';
 import { patchPreferences, patchProfile, preferences } from '../api/settings';
 import type { Preferences } from '../api/settings';
@@ -90,6 +90,20 @@ export function SettingsPage({
         await qc.invalidateQueries({ queryKey: ['preferences'] });
       }, 'Notification preferences saved.');
     };
+  async function exportOwnData() {
+    await run(async () => {
+      const blob = await download('/users/me/export.json');
+      const url = URL.createObjectURL(blob);
+      try {
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'famfin-my-data.json';
+        link.click();
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+    }, 'Your data export is ready.');
+  }
   return (
     <div>
       <div className="toolbar">
@@ -237,6 +251,16 @@ export function SettingsPage({
           )}
         </section>
       )}
+      <section className="card" aria-labelledby="privacy-title">
+        <h2 id="privacy-title">Your data</h2>
+        <p>Download your profile and household membership details.</p>
+        <button className="btn secondary" disabled={busy} onClick={() => void exportOwnData()}>
+          Download my data
+        </button>
+        {role === 'owner' && (
+          <p className="sub">Full household financial export is available in Reports.</p>
+        )}
+      </section>
       <section className="card">
         <h2>Session</h2>
         <button className="btn secondary" onClick={signout}>

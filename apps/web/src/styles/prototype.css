@@ -453,6 +453,17 @@ h3 {
   flex-direction: column;
   gap: 5px;
 }
+.billing-plan-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0;
+  cursor: pointer;
+}
+.billing-plan-option input {
+  flex: none;
+  accent-color: var(--navy);
+}
 .field label {
   font-size: 11px;
   font-weight: 700;
