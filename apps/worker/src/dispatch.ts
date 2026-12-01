@@ -227,6 +227,59 @@ export async function dispatchOutboxEvent(
             threshold: String(payload.threshold),
             month: String(payload.month),
           });
+        } else if (name === 'payment_receipt' || name === 'payment_failed') {
+          if (h?.ownerUserId !== user.id || member?.role !== 'owner')
+            return finish('expired', { status: 'skipped', error: 'not_owner' }, 'skipped');
+          const invoice = await tx.invoice.findFirst({
+            where: { id: String(payload.invoiceId), householdId: ev.householdId! },
+          });
+          const failedAttempt =
+            name === 'payment_failed' && invoice
+              ? await tx.paymentAttempt.findFirst({
+                  where: {
+                    id: String(payload.attemptId),
+                    householdId: ev.householdId!,
+                    invoiceId: invoice.id,
+                    status: 'failed',
+                  },
+                })
+              : null;
+          if (
+            !invoice ||
+            (name === 'payment_receipt' && invoice.status !== 'paid') ||
+            (name === 'payment_failed' && !failedAttempt)
+          )
+            return finish(
+              'expired',
+              { status: 'skipped', error: 'invoice_state_changed' },
+              'skipped',
+            );
+          mail = renderNotification(name, { invoiceId: invoice.id });
+        } else if (name === 'subscription_renewing_soon' || name === 'subscription_canceled') {
+          if (h?.ownerUserId !== user.id || member?.role !== 'owner')
+            return finish('expired', { status: 'skipped', error: 'not_owner' }, 'skipped');
+          const subscription = await tx.subscription.findFirst({
+            where: { id: String(payload.subscriptionId), householdId: ev.householdId! },
+          });
+          const profile = await tx.billingProfile.findUnique({
+            where: { householdId: ev.householdId! },
+          });
+          if (
+            !subscription ||
+            (name === 'subscription_renewing_soon' &&
+              (!profile?.renewalOptIn ||
+                !subscription.currentPeriodEnd ||
+                subscription.currentPeriodEnd <= now)) ||
+            (name === 'subscription_canceled' && subscription.status !== 'canceled')
+          )
+            return finish(
+              'expired',
+              { status: 'skipped', error: 'subscription_state_changed' },
+              'skipped',
+            );
+          mail = renderNotification(name, {
+            date: subscription.currentPeriodEnd?.toISOString().slice(0, 10) ?? '',
+          });
         } else if (
           name === 'trial_started' ||
           name === 'trial_ending_soon' ||

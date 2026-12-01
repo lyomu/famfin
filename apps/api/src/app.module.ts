@@ -20,6 +20,7 @@ import { RateLimitService } from './common/rate-limit.service.js';
 import { RedisService } from './common/redis.service.js';
 import { CLOCK, ENV } from './config/env.token.js';
 import { BillingController } from './entitlement/billing.controller.js';
+import { BillingService } from './entitlement/billing.service.js';
 import { EntitlementService } from './entitlement/entitlement.service.js';
 import { HealthController } from './health/health.controller.js';
 import { HealthService } from './health/health.service.js';
@@ -84,6 +85,7 @@ export class AppModule {
         OtpService,
         AuthService,
         EntitlementService,
+        BillingService,
         HouseholdsService,
         HealthService,
         FinanceService,

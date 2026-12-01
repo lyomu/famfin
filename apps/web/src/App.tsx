@@ -13,6 +13,7 @@ import { BillsPage } from './pages/Bills';
 import { HouseholdPage } from './pages/Household';
 import { ReportsPage } from './pages/Reports';
 import { SettingsPage } from './pages/Settings';
+import { BillingPage } from './pages/Billing';
 import { EmptyState, ErrorState, Skeleton, Toast } from './components/ui';
 import { applyTheme, readTheme } from './theme';
 import type { Theme } from './theme';
@@ -230,6 +231,7 @@ const nav = [
   ['/bills', 'Bills & reminders', '◷'],
   ['/household', 'Household', '⌂'],
   ['/reports', 'Reports', '▥'],
+  ['/billing', 'Billing', '◈'],
   ['/settings', 'Settings', '⚙'],
 ] as const;
 function Shell({
@@ -252,7 +254,7 @@ function Shell({
     retry: false,
   });
   const actionRole =
-    billing.data?.entitlement.status === 'past_due' ? 'viewer' : (household?.role ?? 'viewer');
+    billing.data?.entitlement?.status === 'past_due' ? 'viewer' : (household?.role ?? 'viewer');
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(''), 4000);
@@ -403,28 +405,36 @@ function Shell({
             </button>
           </div>
         </header>
-        {billing.data?.entitlement.status === 'trialing' && (
+        {billing.data?.entitlement?.status === 'trialing' && (
           <p className="notice">
             Trial active
-            {billing.data.entitlement.trialEndsAt
-              ? ` until ${billing.data.entitlement.trialEndsAt.slice(0, 10)}`
+            {billing.data.entitlement?.trialEndsAt
+              ? ` until ${billing.data.entitlement?.trialEndsAt.slice(0, 10)}`
               : ''}
-            .
+            . <Link to="/billing">View plans</Link>
           </p>
         )}
-        {billing.data?.entitlement.status === 'past_due' && (
-          <p className="notice">Your household is read-only while payment is overdue.</p>
+        {billing.data?.entitlement?.status === 'past_due' && (
+          <p className="notice">
+            Your household is read-only while payment is overdue.{' '}
+            <Link to="/billing">Review billing</Link>
+          </p>
         )}
-        {['expired', 'canceled'].includes(billing.data?.entitlement.status ?? '') &&
-        location.pathname !== '/settings' ? (
-          household.role === 'owner' ? (
-            <ReportsPage hid={hid} role={household.role} notify={setToast} expired />
-          ) : (
-            <section className="card">
-              <h1>Trial ended</h1>
-              <p>The household owner will be able to subscribe in a later release.</p>
-            </section>
-          )
+        {['expired', 'canceled'].includes(billing.data?.entitlement?.status ?? '') &&
+        !['/settings', '/billing'].includes(location.pathname) ? (
+          <section className="card">
+            <h1>Subscription ended</h1>
+            <p>
+              {household.role === 'owner'
+                ? 'Open Billing to restore household access.'
+                : 'Ask the household owner to renew the subscription.'}
+            </p>
+            {household.role === 'owner' && (
+              <Link className="btn" to="/billing">
+                Open Billing
+              </Link>
+            )}
+          </section>
         ) : (
           <Routes>
             <Route path="/" element={<Dashboard hid={hid} role={actionRole} notify={setToast} />} />
@@ -465,6 +475,12 @@ function Shell({
               element={<ReportsPage hid={hid} role={household.role} notify={setToast} />}
             />
             <Route
+              path="/billing"
+              element={
+                billing.data ? <BillingPage hid={hid} status={billing.data} /> : <Skeleton />
+              }
+            />
+            <Route
               path="/accept-invite"
               element={<AcceptInvite notify={setToast} onDone={refreshUser} />}
             />
@@ -477,7 +493,7 @@ function Shell({
                   user={user}
                   householdName={household.name}
                   canRename={['trialing', 'active'].includes(
-                    billing.data?.entitlement.status ?? '',
+                    billing.data?.entitlement?.status ?? '',
                   )}
                   signout={() => void signout()}
                 />

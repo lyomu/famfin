@@ -4,6 +4,7 @@ import { loadEnv, probePostgres, probeRedis } from '@famfin/config';
 import { createPrisma } from '@famfin/db';
 import { SmtpLocalProvider } from '@famfin/mail';
 import { dispatchOutboxEvent, dueEventIds } from './dispatch.js';
+import { reconcileBilling, sweepBilling } from './billing.js';
 import { handleSystemJob, SYSTEM_QUEUE } from './system-queue.js';
 import { sweepBills, sweepBudgets, sweepTrials, systemWorkerClock } from './notifications.js';
 
@@ -27,6 +28,7 @@ const provider =
 
 // BullMQ requires maxRetriesPerRequest: null on worker connections.
 const connection = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
+const billingDeps = { prisma, redis: connection, env, clock: systemWorkerClock };
 const prefix = env.REDIS_KEY_PREFIX + 'bull';
 const systemQueue = new Queue(SYSTEM_QUEUE, { connection, prefix });
 await systemQueue.upsertJobScheduler(
@@ -44,12 +46,24 @@ await systemQueue.upsertJobScheduler(
   { pattern: '0 10 6 * * *', tz: 'Africa/Nairobi' },
   { name: 'budget-daily', data: {} },
 );
+await systemQueue.upsertJobScheduler(
+  'billing-reconcile',
+  { every: 30000 },
+  { name: 'billing-reconcile', data: {} },
+);
+await systemQueue.upsertJobScheduler(
+  'billing-daily',
+  { pattern: '0 15 6 * * *', tz: 'Africa/Nairobi' },
+  { name: 'billing-daily', data: {} },
+);
 const systemWorker = new Worker(
   SYSTEM_QUEUE,
   async (job) => {
     if (job.name === 'trial-daily') return sweepTrials(prisma, systemWorkerClock);
     if (job.name === 'bill-daily') return sweepBills(prisma, systemWorkerClock);
     if (job.name === 'budget-daily') return sweepBudgets(prisma, systemWorkerClock);
+    if (job.name === 'billing-reconcile') return reconcileBilling(billingDeps);
+    if (job.name === 'billing-daily') return sweepBilling(billingDeps);
     return handleSystemJob(job);
   },
   {

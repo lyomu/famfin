@@ -6,7 +6,11 @@ export type TemplateName =
   | 'trial_ending_soon'
   | 'trial_ended'
   | 'bill_due_reminder'
-  | 'budget_threshold_alert';
+  | 'budget_threshold_alert'
+  | 'payment_receipt'
+  | 'payment_failed'
+  | 'subscription_renewing_soon'
+  | 'subscription_canceled';
 
 export interface OtpCodeVars {
   code: string;
@@ -85,6 +89,26 @@ export function renderNotification(
       return {
         subject: 'FamFin budget alert',
         text: `Your household budget for ${v.category} reached ${v.threshold}% of its allocation in ${v.month}.\n`,
+      };
+    case 'payment_receipt':
+      return {
+        subject: 'FamFin subscription payment received',
+        text: `Your FamFin subscription payment for invoice ${v.invoiceId} was verified.\n`,
+      };
+    case 'payment_failed':
+      return {
+        subject: 'FamFin subscription payment failed',
+        text: `Your payment for invoice ${v.invoiceId} was not completed. You can retry from Billing.\n`,
+      };
+    case 'subscription_renewing_soon':
+      return {
+        subject: 'FamFin subscription renewing soon',
+        text: `Your FamFin subscription period ends on ${v.date}. A renewal prompt requires your approval on your phone.\n`,
+      };
+    case 'subscription_canceled':
+      return {
+        subject: 'FamFin subscription ended',
+        text: 'Your FamFin subscription has ended. The household owner can renew from Billing.\n',
       };
   }
 }

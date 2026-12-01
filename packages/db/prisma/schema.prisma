@@ -78,6 +78,7 @@ model User {
   billPayments BillPayment[] @relation("BillPaymentActor")
   billReversals BillPayment[] @relation("BillPaymentReverser")
   notificationPreferences NotificationPreferences?
+  billingInvoices Invoice[] @relation("InvoiceCreator")
 
   @@map("users")
 }
@@ -106,6 +107,9 @@ model Household {
   bills Bill[]
   billPayments BillPayment[]
   budgetAlertStates BudgetAlertState[]
+  billingProfile BillingProfile?
+  invoices Invoice[]
+  paymentAttempts PaymentAttempt[]
 
   @@map("households")
 }
@@ -225,6 +229,75 @@ model Subscription {
   @@index([status, trialEndsAt])
   @@index([status, currentPeriodEnd])
   @@map("subscriptions")
+}
+
+model BillingProfile {
+  householdId String @id @map("household_id") @db.Uuid
+  billingPhone String? @map("billing_phone")
+  renewalOptIn Boolean @default(false) @map("renewal_opt_in")
+  renewalOptInAt DateTime? @map("renewal_opt_in_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  household Household @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  @@map("billing_profiles")
+}
+
+model Invoice {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  householdId String @map("household_id") @db.Uuid
+  planCode String @map("plan_code")
+  amount Decimal @db.Decimal(14, 2)
+  currency String
+  periodDays Int @map("period_days")
+  status String @default("pending")
+  periodStart DateTime? @map("period_start") @db.Timestamptz(6)
+  periodEnd DateTime? @map("period_end") @db.Timestamptz(6)
+  createdByUserId String @map("created_by_user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  household Household @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  createdBy User @relation("InvoiceCreator", fields: [createdByUserId], references: [id], onDelete: Restrict)
+  attempts PaymentAttempt[]
+  @@unique([householdId, id])
+  @@index([householdId, createdAt(sort: Desc)])
+  @@map("invoices")
+}
+
+model PaymentAttempt {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  householdId String @map("household_id") @db.Uuid
+  invoiceId String @map("invoice_id") @db.Uuid
+  provider String
+  status String @default("initiated")
+  msisdnMasked String @map("msisdn_masked")
+  merchantRequestId String? @map("merchant_request_id")
+  checkoutRequestId String? @map("checkout_request_id")
+  receiptNumber String? @map("receipt_number")
+  resultCode String? @map("result_code")
+  resultDesc String? @map("result_desc")
+  initiatedAt DateTime @default(now()) @map("initiated_at") @db.Timestamptz(6)
+  nextCheckAt DateTime @default(now()) @map("next_check_at") @db.Timestamptz(6)
+  completedAt DateTime? @map("completed_at") @db.Timestamptz(6)
+  household Household @relation(fields: [householdId], references: [id], onDelete: Restrict)
+  invoice Invoice @relation(fields: [householdId, invoiceId], references: [householdId, id], onDelete: Restrict)
+  @@unique([provider, checkoutRequestId])
+  @@unique([provider, receiptNumber])
+  @@index([householdId, initiatedAt(sort: Desc)])
+  @@index([status, initiatedAt])
+  @@index([status, nextCheckAt])
+  @@map("payment_attempts")
+}
+
+model ProviderEvent {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  provider String
+  checkoutRequestId String? @map("checkout_request_id")
+  dedupeHash String @unique @map("dedupe_hash")
+  receivedAt DateTime @default(now()) @map("received_at") @db.Timestamptz(6)
+  processedAt DateTime? @map("processed_at") @db.Timestamptz(6)
+  outcome String?
+  payload Json @default("{}")
+  @@index([processedAt, receivedAt])
+  @@map("provider_events")
 }
 
 model AuditEvent {

@@ -9,6 +9,7 @@ export interface EntitlementView {
   status: EffectiveStatus;
   trialEndsAt: string;
   currentPeriodEnd: string | null;
+  graceEndsAt: string | null;
   cancelAtPeriodEnd: boolean;
   planCode: string | null;
 }
@@ -33,6 +34,7 @@ export class EntitlementService {
       status: effectiveStatus(sub, this.clock.now()),
       trialEndsAt: sub.trialEndsAt.toISOString(),
       currentPeriodEnd: sub.currentPeriodEnd?.toISOString() ?? null,
+      graceEndsAt: sub.graceEndsAt?.toISOString() ?? null,
       cancelAtPeriodEnd: sub.cancelAtPeriodEnd,
       planCode: sub.planCode,
     };

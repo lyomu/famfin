@@ -52,8 +52,43 @@ const schema = z
     OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(0).default(60),
     OTP_MAX_SENDS_PER_HOUR: z.coerce.number().int().min(1).default(5),
     SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
+    BILLING_PROVIDER: z.enum(['none', 'fake', 'daraja-sandbox']).default('none'),
+    MPESA_ENV: z.enum(['sandbox', 'live']).default('sandbox'),
+    MPESA_CONSUMER_KEY: z.string().optional(),
+    MPESA_CONSUMER_SECRET: z.string().optional(),
+    MPESA_SHORTCODE: z.string().optional(),
+    MPESA_PASSKEY: z.string().optional(),
+    MPESA_CALLBACK_URL: z.string().url().optional(),
   })
   .superRefine((env, ctx) => {
+    if (env.MPESA_ENV === 'live')
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MPESA_ENV'],
+        message: 'live M-Pesa is disabled in Phase 5',
+      });
+    if (
+      env.BILLING_PROVIDER === 'fake' &&
+      (!env.ENABLE_FAKE_PROVIDERS || env.NODE_ENV === 'production')
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BILLING_PROVIDER'],
+        message: 'fake billing requires explicit local fake-provider opt-in',
+      });
+    if (
+      env.BILLING_PROVIDER === 'daraja-sandbox' &&
+      (!env.MPESA_CONSUMER_KEY ||
+        !env.MPESA_CONSUMER_SECRET ||
+        !env.MPESA_SHORTCODE ||
+        !env.MPESA_PASSKEY ||
+        !env.MPESA_CALLBACK_URL)
+    )
+      ctx.addIssue({
+        code: 'custom',
+        path: ['BILLING_PROVIDER'],
+        message: 'Daraja sandbox credentials and callback URL are required',
+      });
     if (env.NODE_ENV === 'production' && env.ENABLE_FAKE_PROVIDERS) {
       ctx.addIssue({
         code: 'custom',

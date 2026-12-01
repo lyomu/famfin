@@ -13,7 +13,7 @@ export const Public = () => SetMetadata(PUBLIC_KEY, true);
  * Route operates on the ACTIVE household. 'read' needs trialing/active/past_due;
  * 'write' needs trialing/active (docs/03 + D04). Membership is validated on every request.
  */
-export const HouseholdScoped = (access: 'read' | 'write' | 'export') =>
+export const HouseholdScoped = (access: 'read' | 'write' | 'export' | 'billing') =>
   SetMetadata(HOUSEHOLD_KEY, access);
 
 /** Restrict a household-scoped route to these roles. */

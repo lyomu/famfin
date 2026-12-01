@@ -5,7 +5,7 @@
  * and are driven by billing in Phase 5.
  */
 export type EffectiveStatus = 'trialing' | 'active' | 'past_due' | 'expired' | 'canceled';
-export type AccessKind = 'read' | 'write' | 'export';
+export type AccessKind = 'read' | 'write' | 'export' | 'billing';
 
 export const GRACE_DAYS = 3;
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -33,6 +33,7 @@ export function effectiveStatus(sub: SubscriptionLike, now: Date): EffectiveStat
     }
     case 'past_due': {
       const end = sub.currentPeriodEnd?.getTime() ?? 0;
+      if (sub.cancelAtPeriodEnd && t >= end) return 'canceled';
       const grace = sub.graceEndsAt?.getTime() ?? end + GRACE_DAYS * DAY_MS;
       return t < grace ? 'past_due' : 'expired';
     }
@@ -43,6 +44,7 @@ export function effectiveStatus(sub: SubscriptionLike, now: Date): EffectiveStat
 
 /** D04: trialing/active full access; past_due read-only; expired/canceled no regular routes. */
 export function allows(status: EffectiveStatus, access: AccessKind): boolean {
+  if (access === 'billing') return true;
   if (access === 'export') return true;
   if (status === 'trialing' || status === 'active') return true;
   if (status === 'past_due') return access === 'read';
