@@ -296,5 +296,17 @@ describe('due event selection priority', () => {
       selected.length === 10 && newestTwo.every((id) => !ids.includes(id)),
       'the oldest pending receipts are prioritized over newer ones',
     );
+    // Leave no pending rows behind: they would otherwise starve a real dev worker's queue.
+    await prisma.notificationLog.deleteMany({
+      where: {
+        outbox: {
+          type: { in: ['email.payment_receipt', 'email.test_backlog'] },
+          status: 'pending',
+        },
+      },
+    });
+    await prisma.outboxEvent.deleteMany({
+      where: { type: { in: ['email.payment_receipt', 'email.test_backlog'] }, status: 'pending' },
+    });
   });
 });

@@ -112,9 +112,13 @@ export class HouseholdGuard implements CanActivate {
     }
     const member = await this.prisma.db.householdMember.findFirst({
       where: { userId: auth.userId, householdId: auth.activeHouseholdId, status: 'active' },
-      select: { id: true, role: true },
+      select: { id: true, role: true, household: { select: { closedAt: true } } },
     });
     if (!member) throw new ApiError(403, 'not_a_member', 'You are not a member of this household.');
+    // D10: a closed household is fully inaccessible, independent of entitlement status. Export
+    // or transfer must happen before closing; this is deliberately stricter than past_due/expired.
+    if (member.household.closedAt)
+      throw new ApiError(403, 'household_closed', 'This household has been closed.');
 
     const roles = reflect<MemberRole[]>(this.reflector, ROLES_KEY, ctx);
     if (roles && !roles.includes(member.role)) {

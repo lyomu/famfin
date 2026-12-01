@@ -16,10 +16,12 @@ import { ApiError } from '../common/errors.js';
 import type { AppRequest } from '../common/request.js';
 import {
   AcceptInvitationDto,
+  CloseHouseholdDto,
   IdParam,
   InviteDto,
   PatchHouseholdDto,
   PatchMemberDto,
+  TransferOwnershipDto,
 } from './dto.js';
 import { HouseholdsService } from './households.service.js';
 
@@ -127,5 +129,62 @@ export class HouseholdController {
   @Roles('owner', 'administrator')
   async removeMember(@Param() p: IdParam, @Req() req: AppRequest) {
     await this.svc.removeMember(HouseholdsService.ctx(req), p.id);
+  }
+
+  @Get('transfer-ownership')
+  @HouseholdScoped('read')
+  @ApiOperation({
+    summary:
+      'The current pending ownership transfer, if any. Visible to every active member so the ' +
+      'named recipient can find and accept it; only the Owner may initiate or cancel one.',
+  })
+  pendingTransfer(@Req() req: AppRequest) {
+    return this.svc.pendingTransfer(HouseholdsService.ctx(req));
+  }
+
+  @Post('transfer-ownership')
+  @HttpCode(202)
+  @HouseholdScoped('write')
+  @Roles('owner')
+  @ApiOperation({ summary: 'D10: propose transferring ownership to another active member' })
+  initiateTransfer(@Body() dto: TransferOwnershipDto, @Req() req: AppRequest) {
+    return this.svc.initiateTransfer(HouseholdsService.ctx(req), dto);
+  }
+
+  @Delete('transfer-ownership/:id')
+  @HttpCode(204)
+  @HouseholdScoped('write')
+  @Roles('owner')
+  async cancelTransfer(@Param() p: IdParam, @Req() req: AppRequest) {
+    await this.svc.cancelTransfer(HouseholdsService.ctx(req), p.id);
+  }
+
+  /** Authenticated but not household-scoped: accepting may not have this household active yet. */
+  @Post('transfer-ownership/:id/accept')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'D10: the named recipient accepts a pending ownership transfer' })
+  acceptTransfer(@Param() p: IdParam, @Req() req: AppRequest) {
+    const a = auth(req);
+    return this.svc.acceptTransfer(a.userId, p.id, req.id);
+  }
+
+  @Post('transfer-ownership/:id/decline')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'D10: the named recipient declines a pending ownership transfer' })
+  async declineTransfer(@Param() p: IdParam, @Req() req: AppRequest) {
+    const a = auth(req);
+    await this.svc.declineTransfer(a.userId, p.id, req.id);
+  }
+
+  @Post('close')
+  @HttpCode(202)
+  @HouseholdScoped('write')
+  @Roles('owner')
+  @ApiOperation({
+    summary: 'D10: close the household (password reauth + typed name confirmation)',
+  })
+  async close(@Body() dto: CloseHouseholdDto, @Req() req: AppRequest) {
+    await this.svc.close(HouseholdsService.ctx(req), dto);
+    return { closed: true };
   }
 }

@@ -300,6 +300,36 @@ export async function dispatchOutboxEvent(
           });
         } else if (name === 'welcome') {
           mail = renderNotification('welcome', { name: user.fullName });
+        } else if (name === 'ownership_transfer_requested') {
+          const transfer = await tx.ownershipTransfer.findFirst({
+            where: {
+              id: String(payload.transferId),
+              householdId: ev.householdId!,
+              toUserId: user.id,
+              status: 'pending',
+            },
+          });
+          if (!transfer)
+            return finish(
+              'expired',
+              { status: 'skipped', error: 'transfer_state_changed' },
+              'skipped',
+            );
+          mail = renderNotification('ownership_transfer_requested', {
+            fromName: String(payload.fromName),
+            householdName: String(payload.householdName),
+          });
+        } else if (name === 'ownership_transfer_completed') {
+          if (h?.ownerUserId !== user.id)
+            return finish('expired', { status: 'skipped', error: 'not_owner' }, 'skipped');
+          mail = renderNotification('ownership_transfer_completed', {
+            householdName: String(payload.householdName),
+            toName: user.fullName,
+          });
+        } else if (name === 'household_closed') {
+          mail = renderNotification('household_closed', {
+            householdName: String(payload.householdName),
+          });
         } else {
           return finish('failed', { status: 'failed', error: 'unknown_type' }, 'failed');
         }

@@ -20,6 +20,7 @@ export const acceptInvite = (token: string) =>
   request('/household/invitations/accept', { method: 'POST', body: JSON.stringify({ token }) });
 export type Member = {
   id: string;
+  userId?: string;
   name: string;
   email?: string;
   relationship: string | null;
@@ -57,3 +58,29 @@ export const removeMember = (id: string) =>
   request<void>(`/household/members/${id}`, { method: 'DELETE' });
 export const renameHousehold = (name: string) =>
   request('/household', { method: 'PATCH', body: JSON.stringify({ name }) });
+
+export type PendingTransfer = {
+  id: string;
+  toUserId: string;
+  toName: string;
+  toEmail: string;
+  fromName: string;
+  createdAt: string;
+};
+export const pendingTransfer = () =>
+  request<PendingTransfer | null>('/household/transfer-ownership');
+export const initiateTransfer = (body: { toUserId: string; password: string }) =>
+  request<{ id: string; status: string }>('/household/transfer-ownership', {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+export const cancelTransfer = (id: string) =>
+  request<void>(`/household/transfer-ownership/${id}`, { method: 'DELETE' });
+export const acceptTransfer = (id: string) =>
+  request<{ householdId: string }>(`/household/transfer-ownership/${id}/accept`, {
+    method: 'POST',
+  });
+export const declineTransfer = (id: string) =>
+  request<void>(`/household/transfer-ownership/${id}/decline`, { method: 'POST' });
+export const closeHousehold = (body: { password: string; confirmName: string }) =>
+  request<{ closed: boolean }>('/household/close', { method: 'POST', body: JSON.stringify(body) });

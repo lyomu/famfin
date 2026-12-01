@@ -17,3 +17,17 @@ export const patchProfile = (fullName: string) =>
     method: 'PATCH',
     body: JSON.stringify({ fullName }),
   });
+
+export type DataRightsRequest = {
+  id: string;
+  type: 'erasure' | 'export';
+  status: 'pending' | 'completed' | 'declined' | 'canceled';
+  requestedAt: string;
+  resolvedAt: string | null;
+};
+export const dataRequests = () => request<DataRightsRequest[]>('/users/me/data-requests');
+export const submitDataRequest = (type: 'erasure' | 'export') =>
+  request<DataRightsRequest>('/users/me/data-requests', {
+    method: 'POST',
+    body: JSON.stringify({ type }),
+  });

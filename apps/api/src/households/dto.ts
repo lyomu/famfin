@@ -78,3 +78,26 @@ export class IdParam {
   @IsUUID()
   id!: string;
 }
+
+export class TransferOwnershipDto {
+  @ApiProperty({ format: 'uuid', description: 'An existing active member, not already Owner' })
+  @IsUUID()
+  toUserId!: string;
+
+  @ApiProperty({ description: 'Current password (reauthentication for a sensitive change)' })
+  @IsString()
+  @Length(1, 200)
+  password!: string;
+}
+
+export class CloseHouseholdDto {
+  @ApiProperty({ description: 'Current password (reauthentication for a sensitive change)' })
+  @IsString()
+  @Length(1, 200)
+  password!: string;
+
+  @ApiProperty({ description: 'Must exactly match the household name (typed confirmation)' })
+  @IsString()
+  @Length(1, 100)
+  confirmName!: string;
+}

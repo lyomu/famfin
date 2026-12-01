@@ -79,6 +79,9 @@ model User {
   billReversals BillPayment[] @relation("BillPaymentReverser")
   notificationPreferences NotificationPreferences?
   billingInvoices Invoice[] @relation("InvoiceCreator")
+  ownershipTransfersInitiated OwnershipTransfer[] @relation("TransferFrom")
+  ownershipTransfersReceived  OwnershipTransfer[] @relation("TransferTo")
+  dataRightsRequests DataRightsRequest[]
 
   @@map("users")
 }
@@ -88,6 +91,7 @@ model Household {
   name        String
   currency    String   @default("KES")
   ownerUserId String   @map("owner_user_id") @db.Uuid
+  closedAt    DateTime? @map("closed_at") @db.Timestamptz(6)
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -110,8 +114,50 @@ model Household {
   billingProfile BillingProfile?
   invoices Invoice[]
   paymentAttempts PaymentAttempt[]
+  ownershipTransfersFrom OwnershipTransfer[] @relation("TransfersFromHousehold")
+  dataRightsRequests DataRightsRequest[]
 
   @@map("households")
+}
+
+/// D10: a two-party ownership transfer. Accepted only by the named to_user_id while an
+/// active member; never by a magic link, so no secret token is ever emailed.
+model OwnershipTransfer {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  householdId String   @map("household_id") @db.Uuid
+  fromUserId  String   @map("from_user_id") @db.Uuid
+  toUserId    String   @map("to_user_id") @db.Uuid
+  status      String   @default("pending")
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  resolvedAt  DateTime? @map("resolved_at") @db.Timestamptz(6)
+
+  household Household @relation("TransfersFromHousehold", fields: [householdId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  fromUser  User      @relation("TransferFrom", fields: [fromUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  toUser    User      @relation("TransferTo", fields: [toUserId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([toUserId, status])
+  @@map("ownership_transfers")
+}
+
+/// D10: a logged request for a member's own data rights (erasure) or export. Export has an
+/// immediate self-serve path (GET /users/me/export.json); erasure is recorded here for
+/// operator review, never auto-executed, per the Phase 6 decision to require legal/operator
+/// review before any account or household deletion.
+model DataRightsRequest {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  householdId String?   @map("household_id") @db.Uuid
+  type        String
+  status      String    @default("pending")
+  requestedAt DateTime  @default(now()) @map("requested_at") @db.Timestamptz(6)
+  resolvedAt  DateTime? @map("resolved_at") @db.Timestamptz(6)
+  note        String?
+
+  household Household? @relation(fields: [householdId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+  user      User       @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+  @@index([status, requestedAt])
+  @@map("data_rights_requests")
 }
 
 model HouseholdMember {

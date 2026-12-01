@@ -474,6 +474,7 @@ function Shell({
                   hid={hid}
                   role={actionRole}
                   notify={setToast}
+                  userId={user.id}
                   userEmail={user.email}
                   refreshUser={refreshUser}
                 />

@@ -10,7 +10,10 @@ export type TemplateName =
   | 'payment_receipt'
   | 'payment_failed'
   | 'subscription_renewing_soon'
-  | 'subscription_canceled';
+  | 'subscription_canceled'
+  | 'ownership_transfer_requested'
+  | 'ownership_transfer_completed'
+  | 'household_closed';
 
 export interface OtpCodeVars {
   code: string;
@@ -109,6 +112,25 @@ export function renderNotification(
       return {
         subject: 'FamFin subscription ended',
         text: 'Your FamFin subscription has ended. The household owner can renew from Billing.\n',
+      };
+    case 'ownership_transfer_requested':
+      return {
+        subject: `${v.fromName} wants to make you the Owner of ${v.householdName}`,
+        text:
+          `${v.fromName} asked to transfer ownership of the "${v.householdName}" household to you on FamFin.\n\n` +
+          `Sign in and open Household to accept or decline. No action is taken until you respond.\n`,
+      };
+    case 'ownership_transfer_completed':
+      return {
+        subject: `Ownership of ${v.householdName} has changed`,
+        text: `${v.toName} is now the Owner of "${v.householdName}" on FamFin.\n`,
+      };
+    case 'household_closed':
+      return {
+        subject: `${v.householdName} has been closed`,
+        text:
+          `The "${v.householdName}" household was closed on FamFin. Its records are retained ` +
+          `under the household's data retention schedule and are no longer accessible in the app.\n`,
       };
   }
 }

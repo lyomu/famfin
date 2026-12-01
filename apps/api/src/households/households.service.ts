@@ -9,7 +9,13 @@ import { OutboxService } from '../common/outbox.service.js';
 import { PrismaService } from '../common/prisma.service.js';
 import type { AppRequest } from '../common/request.js';
 import { EntitlementService } from '../entitlement/entitlement.service.js';
-import type { InviteDto, PatchHouseholdDto, PatchMemberDto } from './dto.js';
+import type {
+  CloseHouseholdDto,
+  InviteDto,
+  PatchHouseholdDto,
+  PatchMemberDto,
+  TransferOwnershipDto,
+} from './dto.js';
 
 export const INVITE_TTL_DAYS = 7;
 
@@ -111,6 +117,8 @@ export class HouseholdsService {
       id: m.id,
       name: m.user.fullName,
       ...(seeEmail ? { email: m.user.email } : {}),
+      // Only the Owner can initiate an ownership transfer, so only the Owner needs the user id.
+      ...(ctx.role === 'owner' ? { userId: m.userId } : {}),
       relationship: m.relationship,
       role: m.role,
       monthlyContribution: m.monthlyContribution.toFixed(2),
@@ -371,6 +379,244 @@ export class HouseholdsService {
           householdId: ctx.householdId,
           targetType: 'member',
           targetId: m.id,
+          requestId: ctx.requestId,
+        },
+        tx,
+      );
+    });
+  }
+
+  /**
+   * D10 ownership transfer: a two-party, in-app accept. No secret token is ever emailed — the
+   * accept endpoint independently re-verifies the named recipient's own active membership, so a
+   * compromised inbox cannot hand over a household.
+   */
+  async initiateTransfer(ctx: Ctx, dto: TransferOwnershipDto) {
+    const owner = await this.prisma.db.user.findUniqueOrThrow({ where: { id: ctx.userId } });
+    if (!(await this.crypto.verifyPassword(owner.passwordHash, dto.password)))
+      throw new ApiError(403, 'reauth_failed', 'Current password is incorrect.');
+    if (dto.toUserId === ctx.userId)
+      throw new ApiError(400, 'invalid_target', 'Choose a different member.');
+    const target = await this.prisma.db.householdMember.findFirst({
+      where: { householdId: ctx.householdId, userId: dto.toUserId, status: 'active' },
+    });
+    if (!target)
+      throw new ApiError(
+        404,
+        'not_found',
+        'That person is not an active member of this household.',
+      );
+    const household = await this.prisma.db.household.findUniqueOrThrow({
+      where: { id: ctx.householdId },
+    });
+    const now = this.clock.now();
+    try {
+      const transfer = await this.prisma.db.$transaction(async (tx) => {
+        const t = await tx.ownershipTransfer.create({
+          data: {
+            householdId: ctx.householdId,
+            fromUserId: ctx.userId,
+            toUserId: dto.toUserId,
+          },
+        });
+        await this.outbox.enqueueEmail(tx, {
+          template: 'ownership_transfer_requested',
+          recipientUserId: dto.toUserId,
+          householdId: ctx.householdId,
+          variables: { transferId: t.id, fromName: owner.fullName, householdName: household.name },
+          dedupeKey: `ownership_transfer_requested:${t.id}`,
+          now,
+        });
+        await this.audit.record(
+          {
+            action: 'household.ownership_transfer_initiated',
+            outcome: 'success',
+            actorUserId: ctx.userId,
+            householdId: ctx.householdId,
+            targetType: 'ownership_transfer',
+            targetId: t.id,
+            requestId: ctx.requestId,
+          },
+          tx,
+        );
+        return t;
+      });
+      return { id: transfer.id, toUserId: transfer.toUserId, status: transfer.status };
+    } catch (e) {
+      if ((e as { code?: string }).code === 'P2002')
+        throw new ApiError(409, 'transfer_pending', 'A transfer is already pending.');
+      throw e;
+    }
+  }
+
+  async pendingTransfer(ctx: Ctx) {
+    const t = await this.prisma.db.ownershipTransfer.findFirst({
+      where: { householdId: ctx.householdId, status: 'pending' },
+      include: {
+        toUser: { select: { fullName: true, email: true } },
+        fromUser: { select: { fullName: true } },
+      },
+    });
+    return t
+      ? {
+          id: t.id,
+          toUserId: t.toUserId,
+          toName: t.toUser.fullName,
+          toEmail: t.toUser.email,
+          fromName: t.fromUser.fullName,
+          createdAt: t.createdAt,
+        }
+      : null;
+  }
+
+  async acceptTransfer(userId: string, id: string, requestId?: string) {
+    const now = this.clock.now();
+    const t = await this.prisma.db.ownershipTransfer.findUnique({ where: { id } });
+    if (!t || t.status !== 'pending' || t.toUserId !== userId)
+      throw new ApiError(404, 'not_found', 'Transfer not found.');
+    const target = await this.prisma.db.householdMember.findFirst({
+      where: { householdId: t.householdId, userId, status: 'active' },
+    });
+    if (!target)
+      throw new ApiError(403, 'not_a_member', 'You are no longer a member of that household.');
+    const household = await this.prisma.db.household.findUniqueOrThrow({
+      where: { id: t.householdId },
+    });
+    if (household.closedAt)
+      throw new ApiError(409, 'household_closed', 'This household is closed.');
+    await this.prisma.db.$transaction(async (tx) => {
+      const claimed = await tx.ownershipTransfer.updateMany({
+        where: { id, status: 'pending' },
+        data: { status: 'accepted', resolvedAt: now },
+      });
+      if (claimed.count !== 1) throw new ApiError(409, 'transfer_resolved', 'Already resolved.');
+      await tx.householdMember.updateMany({
+        where: { householdId: t.householdId, userId: t.fromUserId },
+        data: { role: 'administrator' },
+      });
+      await tx.householdMember.update({
+        where: { id: target.id },
+        data: { role: 'owner' },
+      });
+      await tx.household.update({ where: { id: t.householdId }, data: { ownerUserId: userId } });
+      await this.outbox.enqueueEmail(tx, {
+        template: 'ownership_transfer_completed',
+        recipientUserId: userId,
+        householdId: t.householdId,
+        variables: { householdName: household.name },
+        dedupeKey: `ownership_transfer_completed:${t.id}`,
+        now,
+      });
+      await this.audit.record(
+        {
+          action: 'household.ownership_transfer_accepted',
+          outcome: 'success',
+          actorUserId: userId,
+          householdId: t.householdId,
+          targetType: 'ownership_transfer',
+          targetId: t.id,
+          requestId,
+        },
+        tx,
+      );
+    });
+    return { householdId: t.householdId };
+  }
+
+  async declineTransfer(userId: string, id: string, requestId?: string) {
+    const res = await this.prisma.db.ownershipTransfer.updateMany({
+      where: { id, toUserId: userId, status: 'pending' },
+      data: { status: 'declined', resolvedAt: this.clock.now() },
+    });
+    if (res.count !== 1) throw new ApiError(404, 'not_found', 'Transfer not found.');
+    await this.audit.record({
+      action: 'household.ownership_transfer_declined',
+      outcome: 'success',
+      actorUserId: userId,
+      targetType: 'ownership_transfer',
+      targetId: id,
+      requestId,
+    });
+  }
+
+  async cancelTransfer(ctx: Ctx, id: string) {
+    const res = await this.prisma.db.ownershipTransfer.updateMany({
+      where: { id, householdId: ctx.householdId, fromUserId: ctx.userId, status: 'pending' },
+      data: { status: 'canceled', resolvedAt: this.clock.now() },
+    });
+    if (res.count !== 1) throw new ApiError(404, 'not_found', 'Transfer not found.');
+    await this.audit.record({
+      action: 'household.ownership_transfer_canceled',
+      outcome: 'success',
+      actorUserId: ctx.userId,
+      householdId: ctx.householdId,
+      targetType: 'ownership_transfer',
+      targetId: id,
+      requestId: ctx.requestId,
+    });
+  }
+
+  /**
+   * D10 household closure: password reauth plus a typed exact-name confirmation (the "second
+   * explicit confirmation"); blocked while any retention hold on this household is active.
+   * Restricts all household-scoped access immediately; records are retained under the approved
+   * retention schedule, not deleted here.
+   */
+  async close(ctx: Ctx, dto: CloseHouseholdDto) {
+    const owner = await this.prisma.db.user.findUniqueOrThrow({ where: { id: ctx.userId } });
+    if (!(await this.crypto.verifyPassword(owner.passwordHash, dto.password)))
+      throw new ApiError(403, 'reauth_failed', 'Current password is incorrect.');
+    const household = await this.prisma.db.household.findUniqueOrThrow({
+      where: { id: ctx.householdId },
+    });
+    if (household.closedAt) throw new ApiError(409, 'already_closed', 'Already closed.');
+    if (dto.confirmName !== household.name)
+      throw new ApiError(
+        400,
+        'confirm_name_mismatch',
+        'Type the household name exactly to confirm.',
+      );
+    const activeHold = await this.prisma.db.retentionHold.findFirst({
+      where: { subjectType: 'household', subjectId: ctx.householdId, releasedAt: null },
+    });
+    if (activeHold)
+      throw new ApiError(
+        409,
+        'hold_active',
+        'A retention hold is active for this household and must be released first.',
+      );
+    const now = this.clock.now();
+    await this.prisma.db.$transaction(async (tx) => {
+      const closed = await tx.household.updateMany({
+        where: { id: ctx.householdId, closedAt: null },
+        data: { closedAt: now },
+      });
+      if (closed.count !== 1) throw new ApiError(409, 'already_closed', 'Already closed.');
+      await tx.subscription.updateMany({
+        where: { householdId: ctx.householdId },
+        data: { status: 'canceled', cancelAtPeriodEnd: false },
+      });
+      // Every live session pointing at this household loses that selection immediately.
+      await tx.refreshSession.updateMany({
+        where: { activeHouseholdId: ctx.householdId, revokedAt: null },
+        data: { activeHouseholdId: null },
+      });
+      await this.outbox.enqueueEmail(tx, {
+        template: 'household_closed',
+        recipientUserId: ctx.userId,
+        householdId: ctx.householdId,
+        variables: { householdName: household.name },
+        dedupeKey: `household_closed:${ctx.householdId}`,
+        now,
+      });
+      await this.audit.record(
+        {
+          action: 'household.closed',
+          outcome: 'success',
+          actorUserId: ctx.userId,
+          householdId: ctx.householdId,
+          targetType: 'household',
+          targetId: ctx.householdId,
           requestId: ctx.requestId,
         },
         tx,

@@ -3,7 +3,13 @@ import type { FormEvent } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { download, errorText, fieldErrorsOf } from '../api/client';
 import { household, renameHousehold } from '../api/households';
-import { patchPreferences, patchProfile, preferences } from '../api/settings';
+import {
+  dataRequests,
+  patchPreferences,
+  patchProfile,
+  preferences,
+  submitDataRequest,
+} from '../api/settings';
 import type { Preferences } from '../api/settings';
 import { ErrorState, Skeleton } from '../components/ui';
 
@@ -24,6 +30,7 @@ export function SettingsPage({
 }) {
   const qc = useQueryClient();
   const pref = useQuery({ queryKey: ['preferences'], queryFn: preferences, retry: false });
+  const requests = useQuery({ queryKey: ['data-requests'], queryFn: dataRequests, retry: false });
   const home = useQuery({
     queryKey: ['household', hid],
     queryFn: household,
@@ -104,6 +111,13 @@ export function SettingsPage({
       }
     }, 'Your data export is ready.');
   }
+  async function requestErasure() {
+    await run(async () => {
+      await submitDataRequest('erasure');
+      await qc.invalidateQueries({ queryKey: ['data-requests'] });
+    }, 'Your erasure request has been recorded for review.');
+  }
+  const pendingErasure = requests.data?.some((r) => r.type === 'erasure' && r.status === 'pending');
   return (
     <div>
       <div className="toolbar">
@@ -254,11 +268,24 @@ export function SettingsPage({
       <section className="card" aria-labelledby="privacy-title">
         <h2 id="privacy-title">Your data</h2>
         <p>Download your profile and household membership details.</p>
-        <button className="btn secondary" disabled={busy} onClick={() => void exportOwnData()}>
-          Download my data
-        </button>
+        <p>
+          <button className="btn secondary" disabled={busy} onClick={() => void exportOwnData()}>
+            Download my data
+          </button>
+        </p>
         {role === 'owner' && (
           <p className="sub">Full household financial export is available in Reports.</p>
+        )}
+        <p className="sub" style={{ marginTop: '16px' }}>
+          Request erasure of your personal account data. This is recorded for review, not performed
+          automatically — someone will follow up before anything is deleted.
+        </p>
+        {pendingErasure ? (
+          <p className="sub">Your erasure request is pending review.</p>
+        ) : (
+          <button className="btn secondary" disabled={busy} onClick={() => void requestErasure()}>
+            Request account erasure
+          </button>
         )}
       </section>
       <section className="card">

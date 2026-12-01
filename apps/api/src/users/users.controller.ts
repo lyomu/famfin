@@ -13,7 +13,7 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsString, Length } from 'class-validator';
+import { IsIn, IsString, Length } from 'class-validator';
 import { AuditService } from '../common/audit.service.js';
 import { ChangePasswordDto } from '../auth/dto.js';
 import { AuthService } from '../auth/auth.service.js';
@@ -37,6 +37,14 @@ class PatchProfileDto {
   @IsString()
   @Length(1, 100)
   fullName!: string;
+}
+
+const DATA_RIGHTS_TYPES = ['erasure', 'export'] as const;
+
+class DataRightsRequestDto {
+  @ApiProperty({ enum: DATA_RIGHTS_TYPES })
+  @IsIn(DATA_RIGHTS_TYPES)
+  type!: (typeof DATA_RIGHTS_TYPES)[number];
 }
 
 class ProfileResponse {
@@ -133,6 +141,57 @@ export class UsersController {
         monthlyContribution: m.monthlyContribution.toFixed(2),
       })),
     };
+  }
+
+  @Get('data-requests')
+  @ApiOperation({ summary: 'D10: your own export/erasure request history' })
+  async listDataRequests(@Req() req: AppRequest) {
+    const a = auth(req);
+    const rows = await this.prisma.db.dataRightsRequest.findMany({
+      where: { userId: a.userId },
+      orderBy: { requestedAt: 'desc' },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      type: r.type,
+      status: r.status,
+      requestedAt: r.requestedAt.toISOString(),
+      resolvedAt: r.resolvedAt?.toISOString() ?? null,
+    }));
+  }
+
+  @Post('data-requests')
+  @HttpCode(202)
+  @ApiOperation({
+    summary:
+      'D10: submit a data-rights request. Export is immediate via GET /users/me/export.json; ' +
+      'erasure is recorded for operator/legal review and never auto-executed.',
+  })
+  async submitDataRequest(@Body() dto: DataRightsRequestDto, @Req() req: AppRequest) {
+    const a = auth(req);
+    try {
+      const created = await this.prisma.db.dataRightsRequest.create({
+        data: { userId: a.userId, type: dto.type },
+      });
+      await this.audit.record({
+        action: 'user.data_rights_request',
+        outcome: 'success',
+        actorUserId: a.userId,
+        requestId: req.id,
+        targetType: 'data_rights_request',
+        targetId: created.id,
+        metadata: { type: dto.type },
+      });
+      return { id: created.id, type: created.type, status: created.status };
+    } catch (e) {
+      if ((e as { code?: string }).code === 'P2002')
+        throw new ApiError(
+          409,
+          'request_pending',
+          'A request of this type is already pending review.',
+        );
+      throw e;
+    }
   }
 
   @Patch()
