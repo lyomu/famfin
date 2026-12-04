@@ -1,12 +1,11 @@
 ﻿import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import type { FormEvent } from 'react';
 import { budgets, createBudget, deleteBudget, patchBudget } from './api/budgets';
-import { bills } from './api/bills';
 import type { Budget } from './api/budgets';
 import { categories, createCategory, patchCategory } from './api/categories';
 import { errorText, fieldErrorsOf } from './api/client';
-import { summary } from './api/reports';
 import {
   createTransaction,
   deleteTransaction,
@@ -30,12 +29,6 @@ type Props = { hid: string; role: string; notify: (message: string) => void };
 const canManage = (role: string) => role === 'owner' || role === 'administrator';
 const canCreate = (role: string) => role !== 'viewer';
 const monthToday = () => `${todayNairobi().slice(0, 7)}-01`;
-const cents = (value: string) => {
-  const [whole = '0', fraction = ''] = value.split('.');
-  return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
-};
-const height = (value: string, max: bigint) =>
-  `${max === 0n ? 0 : Number((cents(value) * 100n) / max)}%`;
 const invalidateFinance = (qc: ReturnType<typeof useQueryClient>) =>
   void qc.invalidateQueries({
     predicate: (q) =>
@@ -44,189 +37,13 @@ const invalidateFinance = (qc: ReturnType<typeof useQueryClient>) =>
       ),
   });
 
-export function Dashboard({ hid, role }: Props) {
-  const [period, setPeriod] = useState<'month' | 'all'>('month');
-  const report = useQuery({ queryKey: ['summary', hid, period], queryFn: () => summary(period) }),
-    recent = useQuery({
-      queryKey: ['transactions', hid, 'recent'],
-      queryFn: () => transactions({ limit: '5' }),
-    }),
-    budget = useQuery({
-      queryKey: ['budgets', hid, monthToday()],
-      queryFn: () => budgets(monthToday()),
-    }),
-    upcoming = useQuery({
-      queryKey: ['bills', hid, 'upcoming-dashboard'],
-      queryFn: () => bills({ limit: '4' }),
-    });
-  const max =
-    report.data?.monthly.reduce(
-      (m, r) => [cents(r.income), cents(r.expenses), m].reduce((a, b) => (a > b ? a : b)),
-      0n,
-    ) ?? 0n;
-  return (
-    <>
-      <div className="toolbar">
-        <div>
-          <div className="eyebrow">Overview</div>
-          <h1>Your household at a glance</h1>
-        </div>
-        <select
-          className="select"
-          aria-label="Dashboard period"
-          value={period}
-          onChange={(e) => setPeriod(e.target.value as 'month' | 'all')}
-        >
-          <option value="month">This month</option>
-          <option value="all">All time</option>
-        </select>
-      </div>
-      {report.isPending ? (
-        <Skeleton />
-      ) : report.isError ? (
-        <ErrorState error={report.error} retry={() => void report.refetch()} />
-      ) : (
-        <>
-          <div className="grid stats">
-            {(
-              [
-                ['Income', report.data.income],
-                ['Expenses', report.data.expenses],
-                ['Net (income − expenses)', report.data.net],
-                ['Savings goals', report.data.position.goalsSaved],
-              ] as const
-            ).map(([label, value]) => (
-              <Card key={label}>
-                <div className="stathead">
-                  {label}
-                  <span className="staticon">◎</span>
-                </div>
-                <div className="amount">{kes(value)}</div>
-                <div className="sub">{period === 'month' ? 'This month' : 'All time'}</div>
-              </Card>
-            ))}
-          </div>
-          <div className="grid dashgrid">
-            <Card>
-              <div className="cardhead">
-                <h2>Cash flow</h2>
-              </div>
-              <div className="chart" role="img" aria-label="Six months of income and expenses">
-                {report.data.monthly.map((m) => (
-                  <div
-                    className="barcol"
-                    key={m.month}
-                    aria-label={`${m.month}: income ${kes(m.income)}, expenses ${kes(m.expenses)}`}
-                  >
-                    <div
-                      className="bar income-bar"
-                      style={{ height: height(m.income, max) }}
-                      title={`Income ${kes(m.income)}`}
-                    />
-                    <div
-                      className="bar expense-bar"
-                      style={{ height: height(m.expenses, max) }}
-                      title={`Expenses ${kes(m.expenses)}`}
-                    />
-                    <span>{m.month.slice(5)}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="legend">
-                <span>
-                  <span className="dot income-dot" />
-                  Income
-                </span>
-                <span>
-                  <span className="dot expense-dot" />
-                  Expenses
-                </span>
-              </div>
-            </Card>
-            <Card>
-              <h2>Budget health</h2>
-              {budget.isPending ? (
-                <Skeleton />
-              ) : budget.isError ? (
-                <ErrorState error={budget.error} retry={() => void budget.refetch()} />
-              ) : budget.data.items.length === 0 ? (
-                <EmptyState>No budgets for this month yet.</EmptyState>
-              ) : (
-                budget.data.items.map((b) => (
-                  <div className="progressrow" key={b.id}>
-                    <div className="progressmeta">
-                      <span>{b.categoryName}</span>
-                      <span>
-                        {kes(b.spent)} / {kes(b.allocated)}
-                      </span>
-                    </div>
-                    <ProgressBar value={b.percentUsed} label={`${b.categoryName} budget used`} />
-                  </div>
-                ))
-              )}
-            </Card>
-          </div>
-          <div className="grid lowergrid">
-            <Card>
-              <h2>Recent transactions</h2>
-              {recent.isPending ? (
-                <Skeleton />
-              ) : recent.isError ? (
-                <ErrorState error={recent.error} retry={() => void recent.refetch()} />
-              ) : recent.data.items.length === 0 ? (
-                <EmptyState>No transactions yet.</EmptyState>
-              ) : (
-                recent.data.items.map((t) => (
-                  <div className="transaction" key={t.id}>
-                    <span className="ticon">{t.type === 'income' ? '↗' : '↘'}</span>
-                    <div className="tinfo">
-                      <strong>{t.description}</strong>
-                      <span>
-                        {t.categoryName} · {t.date}
-                      </span>
-                    </div>
-                    <span className="tamount">{kes(t.amount)}</span>
-                  </div>
-                ))
-              )}
-            </Card>
-            <Card>
-              <h2>Upcoming bills</h2>
-              {upcoming.isPending ? (
-                <Skeleton />
-              ) : upcoming.isError ? (
-                <ErrorState error={upcoming.error} retry={() => void upcoming.refetch()} />
-              ) : upcoming.data.items.filter((b) => b.status !== 'paid').length === 0 ? (
-                <EmptyState>No unpaid bills.</EmptyState>
-              ) : (
-                upcoming.data.items
-                  .filter((b) => b.status !== 'paid')
-                  .map((b) => (
-                    <div className="transaction" key={b.id}>
-                      <div className="tinfo">
-                        <strong>{b.name}</strong>
-                        <span>
-                          {b.dueDate} · {b.status}
-                        </span>
-                      </div>
-                      <span className="tamount">{kes(b.amount)}</span>
-                    </div>
-                  ))
-              )}
-            </Card>
-          </div>
-        </>
-      )}
-      {!canCreate(role) && <p className="sub">Your role is read-only.</p>}
-    </>
-  );
-}
-
 export function TransactionsPage({ hid, role, notify }: Props) {
+  const [searchParams] = useSearchParams();
+  const routeQuery = searchParams.get('q') ?? '';
   const qc = useQueryClient();
   const [type, setType] = useState(''),
     [categoryId, setCategoryId] = useState(''),
-    [q, setQ] = useState(''),
+    [q, setQ] = useState(() => new URLSearchParams(window.location.search).get('q') ?? ''),
     [debounced, setDebounced] = useState(''),
     [from, setFrom] = useState(''),
     [to, setTo] = useState(''),
@@ -234,6 +51,10 @@ export function TransactionsPage({ hid, role, notify }: Props) {
     [editing, setEditing] = useState<Transaction | null | false>(false),
     [deleting, setDeleting] = useState<Transaction | null>(null),
     [pending, setPending] = useState(false);
+  useEffect(() => {
+    setQ(routeQuery);
+    setPage(1);
+  }, [routeQuery]);
   useEffect(() => {
     const t = setTimeout(() => setDebounced(q), 300);
     return () => clearTimeout(t);
@@ -437,7 +258,7 @@ export function TransactionsPage({ hid, role, notify }: Props) {
   );
 }
 
-function TransactionForm({
+export function TransactionForm({
   hid,
   initial,
   close,

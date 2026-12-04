@@ -1,12 +1,23 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { BrowserRouter, Link, NavLink, Route, Routes, useNavigate } from 'react-router-dom';
+import {
+  BrowserRouter,
+  Link,
+  NavLink,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { login, signup, verify, resend, forgot, reset } from './api/auth';
 import { errorText, logout, refresh, setSignedOutHandler } from './api/client';
 import { billingStatus } from './api/billing';
 import { acceptInvite, me, switchHousehold } from './api/households';
-import { Dashboard, BudgetsPage, TransactionsPage } from './pages';
+import { BudgetsPage, TransactionsPage } from './pages';
+import { Dashboard } from './pages/Dashboard';
+import { Icon } from './components/DesignIcon';
+import type { IconName } from './components/DesignIcon';
 import { GoalsPage } from './pages/Goals';
 import { DebtsPage } from './pages/Debts';
 import { BillsPage } from './pages/Bills';
@@ -81,12 +92,16 @@ function Auth({ onReady }: { onReady: () => void }) {
     }
   }
   return (
-    <main className="main auth-main">
+    <main className="main auth-main auth-redesign">
       <section className="card auth-card">
         <div className="brand">
-          <span className="logo">F</span> FamFin
+          <span className="logo">F</span>
+          <div>
+            <strong>FamFin</strong>
+            <small>Family finance</small>
+          </div>
         </div>
-        <h1>
+        <h1 id="auth-heading">
           {mode === 'signup'
             ? 'Create your household'
             : mode === 'verify'
@@ -97,16 +112,34 @@ function Auth({ onReady }: { onReady: () => void }) {
                   ? 'Reset password'
                   : 'Welcome back'}
         </h1>
+        <p className="auth-description">
+          {mode === 'signup'
+            ? 'A shared space to plan your household’s finances.'
+            : mode === 'verify'
+              ? `Enter the verification code sent to ${email}.`
+              : mode === 'forgot'
+                ? 'Enter your email to request a password reset code.'
+                : mode === 'reset'
+                  ? 'Enter your email code and choose a new password.'
+                  : 'Log in to your household workspace.'}
+        </p>
         {invite && (
           <p className="notice">You have an invitation. Sign up or log in to accept it.</p>
         )}
-        <form onSubmit={(e) => void submit(e)} className="auth-form">
+        <form
+          onSubmit={(e) => void submit(e)}
+          className="auth-form"
+          aria-labelledby="auth-heading"
+          aria-busy={busy}
+        >
           {['signup', 'login', 'forgot'].includes(mode) && (
             <div className="field">
               <label htmlFor="email">Email</label>
               <input
                 id="email"
                 type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
@@ -119,6 +152,8 @@ function Auth({ onReady }: { onReady: () => void }) {
                 <label htmlFor="fullName">Full name</label>
                 <input
                   id="fullName"
+                  autoComplete="name"
+                  placeholder="Your full name"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                   required
@@ -129,6 +164,7 @@ function Auth({ onReady }: { onReady: () => void }) {
                   <label htmlFor="householdName">Household name</label>
                   <input
                     id="householdName"
+                    placeholder="Your household name"
                     value={householdName}
                     onChange={(e) => setHouseholdName(e.target.value)}
                     required
@@ -143,6 +179,8 @@ function Auth({ onReady }: { onReady: () => void }) {
               <input
                 id="password"
                 type="password"
+                autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+                placeholder={mode === 'login' ? 'Enter your password' : 'At least 10 characters'}
                 minLength={mode === 'login' ? 1 : 10}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
@@ -155,6 +193,8 @@ function Auth({ onReady }: { onReady: () => void }) {
               <label htmlFor="code">6-digit email code</label>
               <input
                 id="code"
+                autoComplete="one-time-code"
+                placeholder="000000"
                 inputMode="numeric"
                 pattern="[0-9]{6}"
                 maxLength={6}
@@ -201,7 +241,8 @@ function Auth({ onReady }: { onReady: () => void }) {
             Resend code
           </button>
         )}
-        <p className="sub">
+        <div className="auth-links">
+          {mode === 'login' && <span>New to FamFin?</span>}
           {mode !== 'login' && (
             <button className="text-button" onClick={() => setMode('login')}>
               Log in
@@ -217,23 +258,23 @@ function Auth({ onReady }: { onReady: () => void }) {
               Forgot password?
             </button>
           )}
-        </p>
+        </div>
       </section>
     </main>
   );
 }
-const nav = [
-  ['/', 'Overview', '◫'],
-  ['/transactions', 'Transactions', '⇄'],
-  ['/budgets', 'Budgets', '▤'],
-  ['/goals', 'Savings goals', '◎'],
-  ['/debts', 'Loans & debts', '▣'],
-  ['/bills', 'Bills & reminders', '◷'],
-  ['/household', 'Household', '⌂'],
-  ['/reports', 'Reports', '▥'],
-  ['/billing', 'Billing', '◈'],
-  ['/settings', 'Settings', '⚙'],
-] as const;
+const nav: readonly [string, string, IconName][] = [
+  ['/', 'Overview', 'grid'],
+  ['/transactions', 'Transactions', 'swap'],
+  ['/budgets', 'Budgets', 'wallet'],
+  ['/goals', 'Savings goals', 'target'],
+  ['/debts', 'Loans & debts', 'card'],
+  ['/bills', 'Bills & reminders', 'calendar'],
+  ['/household', 'Household', 'users'],
+  ['/reports', 'Reports', 'chart'],
+  ['/billing', 'Billing', 'card'],
+  ['/settings', 'Settings', 'settings'],
+];
 function Shell({
   user,
   refreshUser,
@@ -243,6 +284,16 @@ function Shell({
 }) {
   const qc = useQueryClient(),
     navigate = useNavigate();
+  const currentLocation = useLocation();
+  const [search, setSearch] = useState('');
+  const activeLabel = nav.find(([path]) => path === currentLocation.pathname)?.[1] ?? 'Workspace';
+  const initials = user.fullName
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
   const [theme, setTheme] = useState<Theme>(readTheme),
     [toast, setToast] = useState(''),
     [switching, setSwitching] = useState(false);
@@ -343,17 +394,20 @@ function Shell({
       </main>
     );
   return (
-    <div className="app">
+    <div className="app redesign-shell">
       <aside className="sidebar">
         <div className="brand">
           <span className="logo">F</span>
-          <span className="brandname">FamFin</span>
+          <div>
+            <strong>FamFin</strong>
+            <small>Family finance</small>
+          </div>
         </div>
         <div className="navlabel">Workspace</div>
         <nav className="nav" aria-label="Main navigation">
           {nav.map(([path, label, icon], i) => (
             <div key={path}>
-              {i === 8 && <div className="navlabel">Preferences</div>}
+              {i === 9 && <div className="navlabel">Preferences</div>}
               <NavLink
                 to={path}
                 end={path === '/'}
@@ -361,26 +415,48 @@ function Shell({
                 aria-label={label}
               >
                 <span className="ico" aria-hidden="true">
-                  {icon}
+                  <Icon name={icon} />
                 </span>
                 <span className="navtext">{label}</span>
               </NavLink>
             </div>
           ))}
         </nav>
-        <div className="sidebottom">
-          {household.name}
-          <br />
-          {household.role}
+        <div className="sidebar-footer">
+          <div className="connection">{household.name}</div>
+          <Link to="/settings" className="profile-button">
+            <b>{initials}</b>
+            <span>
+              {user.fullName}
+              <small>Household {household.role}</small>
+            </span>
+            <Icon name="chevron" size={15} />
+          </Link>
         </div>
       </aside>
       <main className="main">
         <header className="topbar">
-          <div>
-            <div className="eyebrow">{household.name}</div>
-            <p className="appname">FamFin</p>
+          <div className="crumb">
+            <Icon name="home" size={16} />
+            <Icon name="chevron" size={13} />
+            <strong>{activeLabel}</strong>
           </div>
           <div className="topright">
+            <form
+              className="design-search"
+              onSubmit={(event) => {
+                event.preventDefault();
+                navigate(`/transactions?q=${encodeURIComponent(search)}`);
+              }}
+            >
+              <Icon name="search" size={17} />
+              <input
+                aria-label="Search transactions"
+                placeholder="Search transactions..."
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+            </form>
             <label className="sr-only" htmlFor="household-switch">
               Household
             </label>
@@ -446,7 +522,12 @@ function Shell({
           </section>
         ) : (
           <Routes>
-            <Route path="/" element={<Dashboard hid={hid} role={actionRole} notify={setToast} />} />
+            <Route
+              path="/"
+              element={
+                <Dashboard hid={hid} role={actionRole} notify={setToast} fullName={user.fullName} />
+              }
+            />
             <Route
               path="/transactions"
               element={<TransactionsPage hid={hid} role={actionRole} notify={setToast} />}
