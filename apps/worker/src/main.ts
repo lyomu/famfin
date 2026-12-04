@@ -130,12 +130,20 @@ const timer = setInterval(() => {
     });
 }, POLL_MS);
 
+const heartbeat = () =>
+  connection
+    .set(env.REDIS_KEY_PREFIX + 'worker:heartbeat', new Date().toISOString(), 'EX', 60)
+    .catch(() => undefined);
+void heartbeat();
+const heartbeatTimer = setInterval(() => void heartbeat(), 15_000);
+
 console.log(
   `FamFin worker started (${env.NODE_ENV}); email provider=${provider ? env.EMAIL_PROVIDER : 'none (events stay queued)'}`,
 );
 
 async function shutdown(): Promise<void> {
   clearInterval(timer);
+  clearInterval(heartbeatTimer);
   await Promise.all([
     systemWorker.close(),
     outboxWorker.close(),

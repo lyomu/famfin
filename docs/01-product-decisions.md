@@ -30,6 +30,8 @@ MVP: responsive household web app; email/password and verification; transactions
 - Use existing UI components, not a redesign. Add loading, empty, error, retry, validation, confirmation, disabled and read-only states; keyboard, focus and contrast checks. No nonfunctional controls.
 
 ## Approval record
+
+Founder console decisions approved in the 2026-12-04 planning conversation and authorised for phased implementation: founder-only platform administration with operations-only metadata; dedicated password+OTP admin login and separate sessions; user/household suspension; billing investigation/reconciliation retry only; privacy review and holds without erasure execution; text-only support with generic reply emails; in-app and opt-in email announcements. See `22-platform-admin.md` for boundaries and phase gates. `hello@lyomu.com` was selected for eventual provisioning; the user explicitly deferred creating/verifying that account.
 | Date | Decision | Status | Notes |
 |---|---|---|---|
 | 2026-11-30 | D02 | Approved as proposed | Recorded by the product owner via the Phase 1 gate question in the Claude Code session. |

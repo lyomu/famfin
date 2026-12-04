@@ -40,6 +40,8 @@ Stop services: `pnpm services:down` (add `-v` to the compose command to also del
 
 ## Phase 1 additions
 
+Founder console (2026-12-04 addition): `/admin/login` uses separate provisioned founder access, not a household Administrator role. Provisioning, migration/recovery and isolated `pnpm --filter @famfin/api test:admin` instructions are in [22-platform-admin.md](22-platform-admin.md). No default founder account or password is seeded.
+
 - Required secrets (see `.env.example`): `JWT_ACCESS_SECRET`, `REFRESH_TOKEN_PEPPER`, `OTP_HMAC_SECRET` — each ≥ 32 chars and distinct. Apply migrations first: `pnpm db:deploy`.
 - Local email: set `EMAIL_PROVIDER=smtp-local` **and** `ENABLE_FAKE_PROVIDERS=true` for the worker, then read mail at http://localhost:8025. With the default `EMAIL_PROVIDER=none` the worker sends nothing and emails stay queued.
 - End-to-end smoke (API + worker + Mailpit running): `node scripts/smoke-auth.mjs`.

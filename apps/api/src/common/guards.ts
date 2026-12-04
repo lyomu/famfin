@@ -1,3 +1,4 @@
+import { AdminAuthService, PLATFORM_ADMIN } from '../admin/auth.service.js';
 import { Inject, Injectable } from '@nestjs/common';
 import type { CanActivate, ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
@@ -51,6 +52,7 @@ export class ThrottleGuard implements CanActivate {
 @Injectable()
 export class AuthGuard implements CanActivate {
   constructor(
+    @Inject(AdminAuthService) private readonly admin: AdminAuthService,
     @Inject(Reflector) private readonly reflector: Reflector,
     @Inject(TokenService) private readonly tokens: TokenService,
     @Inject(SessionService) private readonly sessions: SessionService,
@@ -62,6 +64,11 @@ export class AuthGuard implements CanActivate {
     const req = ctx.switchToHttp().getRequest<AppRequest>();
     const header = req.headers.authorization;
     const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
+    if (reflect<boolean>(this.reflector, PLATFORM_ADMIN, ctx)) {
+      if (!token) throw new ApiError(401, 'unauthenticated', 'Founder sign-in required.');
+      req.admin = await this.admin.authenticate(token);
+      return true;
+    }
     const claims = token ? await this.tokens.verify(token) : null;
     if (!claims) throw new ApiError(401, 'unauthenticated', 'Authentication required.');
 
@@ -112,13 +119,24 @@ export class HouseholdGuard implements CanActivate {
     }
     const member = await this.prisma.db.householdMember.findFirst({
       where: { userId: auth.userId, householdId: auth.activeHouseholdId, status: 'active' },
-      select: { id: true, role: true, household: { select: { closedAt: true } } },
+      select: {
+        id: true,
+        role: true,
+        household: { select: { closedAt: true, suspendedAt: true } },
+      },
     });
     if (!member) throw new ApiError(403, 'not_a_member', 'You are not a member of this household.');
     // D10: a closed household is fully inaccessible, independent of entitlement status. Export
     // or transfer must happen before closing; this is deliberately stricter than past_due/expired.
     if (member.household.closedAt)
       throw new ApiError(403, 'household_closed', 'This household has been closed.');
+
+    if (member.household.suspendedAt && (access === 'read' || access === 'write'))
+      throw new ApiError(
+        403,
+        'household_suspended',
+        'This household is temporarily restricted. Contact support.',
+      );
 
     const roles = reflect<MemberRole[]>(this.reflector, ROLES_KEY, ctx);
     if (roles && !roles.includes(member.role)) {

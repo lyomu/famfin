@@ -122,7 +122,7 @@ export async function dispatchOutboxEvent(
           );
         mail = renderOtp({
           code: secret.code as string,
-          purpose: payload.purpose as 'signup' | 'login' | 'password_reset',
+          purpose: payload.purpose as 'signup' | 'login' | 'password_reset' | 'admin_login',
           expiresInMinutes: Number(payload.expiresInMinutes),
         });
       } else if (ev.type === 'email.member_invited') {

@@ -17,7 +17,7 @@ export type TemplateName =
 
 export interface OtpCodeVars {
   code: string;
-  purpose: 'signup' | 'login' | 'password_reset';
+  purpose: 'signup' | 'login' | 'password_reset' | 'admin_login';
   expiresInMinutes: number;
 }
 export interface MemberInvitedVars {
@@ -33,6 +33,7 @@ export interface RenderedEmail {
 }
 
 const purposeText: Record<OtpCodeVars['purpose'], string> = {
+  admin_login: 'sign in to the FamFin founder console',
   signup: 'verify your email address',
   login: 'confirm this new sign-in',
   password_reset: 'reset your password',

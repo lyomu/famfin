@@ -9,6 +9,8 @@ export async function sweepRetention(prisma: PrismaClient, now: Date) {
   const outboxBefore = daysAgo(now, 90);
   const failedBefore = daysAgo(now, 180);
   return prisma.$transaction(async (tx) => {
+    // Shared with operator hold placement: a successful hold can never race a cleanup batch.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(47203420)`;
     const audit = await tx.$queryRaw<Id[]>`
       SELECT a.id FROM audit_events a
       WHERE a.occurred_at < ${now}::timestamptz - INTERVAL '2 years'

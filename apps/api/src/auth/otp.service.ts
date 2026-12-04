@@ -13,6 +13,7 @@ import { RateLimitService } from '../common/rate-limit.service.js';
 export const OTP_MAX_ATTEMPTS = 5;
 /** 10 minutes for signup/login, 15 for password reset (docs/04). */
 export const OTP_TTL_MINUTES: Record<OtpPurpose, number> = {
+  admin_login: 10,
   signup: 10,
   login: 10,
   password_reset: 15,

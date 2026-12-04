@@ -4,7 +4,13 @@ import { csvExport, jsonExport, summary, summaryRange } from '../api/reports';
 import { errorText } from '../api/client';
 import { Card, EmptyState, ErrorState, kes, ProgressBar, Skeleton } from '../components/ui';
 import { canManage } from './finance-shared';
-type Props = { hid: string; role: string; notify: (s: string) => void; expired?: boolean };
+type Props = {
+  hid: string;
+  role: string;
+  notify: (s: string) => void;
+  expired?: boolean;
+  restrictedTitle?: string;
+};
 export function saveBlob(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob),
     link = document.createElement('a');
@@ -19,7 +25,7 @@ const cents = (value: string) => {
   const [whole = '0', fraction = ''] = value.split('.');
   return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
 };
-export function ReportsPage({ hid, role, notify, expired = false }: Props) {
+export function ReportsPage({ hid, role, notify, expired = false, restrictedTitle }: Props) {
   const [from, setFrom] = useState(''),
     [to, setTo] = useState(''),
     [range, setRange] = useState<{ from: string; to: string } | null>(null),
@@ -54,7 +60,7 @@ export function ReportsPage({ hid, role, notify, expired = false }: Props) {
       <div className="toolbar">
         <div>
           <div className="eyebrow">Workspace</div>
-          <h1>{expired ? 'Trial ended' : 'Financial reports'}</h1>
+          <h1>{expired ? (restrictedTitle ?? 'Trial ended') : 'Financial reports'}</h1>
           <p className="sub">
             Income and spending come from transactions; savings and obligations are shown
             separately.
@@ -84,8 +90,8 @@ export function ReportsPage({ hid, role, notify, expired = false }: Props) {
       {expired ? (
         <Card>
           <p>
-            Your household data remains available for Owner export while the subscription is
-            inactive.
+            Your household data remains available for Owner export while regular finance access is
+            restricted.
           </p>
         </Card>
       ) : (

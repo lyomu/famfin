@@ -42,13 +42,16 @@ export class HouseholdsService {
   async listMine(userId: string, activeHouseholdId: string | null) {
     const rows = await this.prisma.db.householdMember.findMany({
       where: { userId, status: 'active' },
-      include: { household: { select: { id: true, name: true, currency: true } } },
+      include: {
+        household: { select: { id: true, name: true, currency: true, suspendedAt: true } },
+      },
       orderBy: { joinedAt: 'asc' },
     });
     return rows.map((m) => ({
       householdId: m.household.id,
       name: m.household.name,
       currency: m.household.currency,
+      suspended: !!m.household.suspendedAt,
       role: m.role,
       active: m.household.id === activeHouseholdId,
     }));

@@ -22,6 +22,7 @@ enum MemberStatus {
 }
 
 enum OtpPurpose {
+  admin_login
   signup
   login
   password_reset
@@ -57,6 +58,9 @@ model User {
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  privacyReviews PrivacyReview[]
+  platformOwner PlatformOwner?
+  adminSessions AdminSession[]
   memberships     HouseholdMember[]
   ownedHouseholds Household[]
   sessions        RefreshSession[]
@@ -92,6 +96,8 @@ model Household {
   currency    String   @default("KES")
   ownerUserId String   @map("owner_user_id") @db.Uuid
   closedAt    DateTime? @map("closed_at") @db.Timestamptz(6)
+  suspendedAt DateTime? @map("suspended_at") @db.Timestamptz(6)
+  suspensionReason String? @map("suspension_reason")
   createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt   DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -144,6 +150,7 @@ model OwnershipTransfer {
 /// operator review, never auto-executed, per the Phase 6 decision to require legal/operator
 /// review before any account or household deletion.
 model DataRightsRequest {
+  reviews PrivacyReview[]
   id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId      String    @map("user_id") @db.Uuid
   householdId String?   @map("household_id") @db.Uuid
@@ -649,4 +656,50 @@ model BillPayment {
   @@index([householdId,billId,createdAt(sort: Desc)])
   @@unique([householdId,transactionId])
   @@map("bill_payments")
+}
+
+
+/// Single founder grant. Provisioned only by the audited operator CLI.
+model PlatformOwner {
+  id Int @id @default(1)
+  userId String @unique @map("user_id") @db.Uuid
+  grantedAt DateTime @default(now()) @map("granted_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  @@map("platform_owner")
+}
+model AdminSession {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  reauthenticatedAt DateTime @map("reauthenticated_at") @db.Timestamptz(6)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(6)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  refreshTokens AdminRefreshToken[]
+  @@index([userId, revokedAt])
+  @@map("admin_sessions")
+}
+model AdminRefreshToken {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sessionId String @map("session_id") @db.Uuid
+  digest String @unique
+  consumedAt DateTime? @map("consumed_at") @db.Timestamptz(6)
+  session AdminSession @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  @@index([sessionId])
+  @@map("admin_refresh_tokens")
+}
+model PrivacyReview {
+  request DataRightsRequest @relation(fields: [requestId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  actor User @relation(fields: [actorUserId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  requestId String @map("request_id") @db.Uuid
+  actorUserId String @map("actor_user_id") @db.Uuid
+  decision String
+  reason String
+  evidenceReference String? @map("evidence_reference")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  @@index([requestId, createdAt])
+  @@map("privacy_reviews")
 }

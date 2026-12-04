@@ -364,6 +364,14 @@ export class AuthService {
     const passwordHash = await this.crypto.hashPassword(dto.newPassword);
     await this.prisma.db.user.update({ where: { id: user.id }, data: { passwordHash } });
     await this.sessions.revokeAllForUser(user.id, undefined, 'password_reset');
+    await this.prisma.db.adminSession.updateMany({
+      where: { userId: user.id, revokedAt: null },
+      data: { revokedAt: this.clock.now() },
+    });
+    await this.prisma.db.otpCode.updateMany({
+      where: { userId: user.id, purpose: 'admin_login', consumedAt: null },
+      data: { revokedAt: this.clock.now() },
+    });
     await this.audit.record({
       action: 'auth.password_reset',
       outcome: 'success',
@@ -392,6 +400,14 @@ export class AuthService {
     const passwordHash = await this.crypto.hashPassword(dto.newPassword);
     await this.prisma.db.user.update({ where: { id: userId }, data: { passwordHash } });
     await this.sessions.revokeAllForUser(userId, familyId, 'password_change');
+    await this.prisma.db.adminSession.updateMany({
+      where: { userId, revokedAt: null },
+      data: { revokedAt: this.clock.now() },
+    });
+    await this.prisma.db.otpCode.updateMany({
+      where: { userId, purpose: 'admin_login', consumedAt: null },
+      data: { revokedAt: this.clock.now() },
+    });
     await this.audit.record({
       action: 'auth.password_change',
       outcome: 'success',

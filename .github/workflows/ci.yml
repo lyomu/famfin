@@ -65,6 +65,14 @@ jobs:
         run: |
           pnpm --filter @famfin/api test:integration
           pnpm --filter @famfin/worker test:integration
+      # Founder provisioning tests use their own DB so the singleton grant cannot affect other tests.
+      - name: Founder admin isolation (real PostgreSQL and Redis)
+        env:
+          DATABASE_URL: postgresql://famfin:ci_only@127.0.0.1:5432/famfin_admin_int_ci
+        run: |
+          node --input-type=module -e "import pg from 'pg'; const u=new URL(process.env.DATABASE_URL); u.pathname='/postgres'; const c=new pg.Client({connectionString:u.href}); await c.connect(); await c.query('CREATE DATABASE famfin_admin_int_ci'); await c.end();"
+          pnpm db:deploy
+          pnpm --filter @famfin/api test:admin
       - name: Install Playwright browser
         run: pnpm exec playwright install --with-deps chromium
       - name: Browser E2E (local fake billing only)

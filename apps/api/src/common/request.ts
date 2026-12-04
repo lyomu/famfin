@@ -1,3 +1,4 @@
+import type { AdminActor } from '../admin/auth.service.js';
 import type { Request } from 'express';
 import type { MemberRole } from '@famfin/db';
 
@@ -16,6 +17,7 @@ export interface HouseholdContext {
 
 export type AppRequest = Request & {
   id?: string;
+  admin?: AdminActor;
   auth?: AuthContext;
   household?: HouseholdContext;
 };

@@ -1,0 +1,177 @@
+.admin-shell .sidebar {
+  overflow-y: auto;
+}
+.admin-shell .nav {
+  gap: 3px;
+}
+.admin-shell .nav a {
+  flex-shrink: 0;
+}
+.admin-shell .main {
+  min-width: 0;
+}
+.admin-shell .toolbar h1 {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.admin-shell .toolbar .sub {
+  margin: 6px 0 0;
+  font-size: 13px;
+}
+.admin-shell .card h2 {
+  font-size: 15px;
+}
+.admin-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.admin-metrics .amount {
+  font-size: 25px;
+  margin-top: 10px;
+}
+.admin-overview-grid,
+.admin-health {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 17px;
+}
+.admin-health {
+  display: grid;
+  margin-top: 20px;
+}
+.admin-summary-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+}
+.admin-filters {
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.admin-filters .toolbarleft {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.admin-filters input {
+  min-width: 240px;
+}
+.admin-pagination {
+  margin-top: 18px;
+  margin-bottom: 0;
+}
+.admin-detail {
+  overflow-wrap: anywhere;
+}
+.admin-detail dl {
+  margin: 0 0 20px;
+}
+.admin-detail dl > div {
+  display: grid;
+  grid-template-columns: minmax(100px, 0.7fr) minmax(0, 1fr);
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.admin-detail dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.admin-detail dd {
+  margin: 0;
+  font-size: 13px;
+}
+.admin-detail-actions,
+.admin-form-actions,
+.admin-login-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.admin-detail > section {
+  margin-top: 24px;
+}
+.admin-form {
+  display: grid;
+  gap: 18px;
+}
+.admin-form .field {
+  display: grid;
+  gap: 6px;
+}
+.admin-form-actions {
+  justify-content: flex-end;
+}
+.admin-login-options {
+  margin-bottom: 20px;
+}
+.admin-shell .table td {
+  font-size: 12px;
+}
+.admin-shell .table th {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.admin-shell .table td:last-child {
+  white-space: nowrap;
+}
+.admin-shell .tablewrap {
+  overflow-x: auto;
+}
+.admin-shell .modal {
+  width: min(850px, 100%);
+}
+.admin-shell .btn {
+  color: #fff;
+}
+.admin-shell .btn.secondary {
+  color: var(--ink);
+}
+.admin-shell .negative {
+  color: var(--red);
+}
+@media (max-width: 1050px) {
+  .admin-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .admin-shell .sidebar {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+  .admin-shell .nav {
+    width: max-content;
+    min-width: 100%;
+    justify-content: flex-start;
+  }
+  .admin-shell .nav a {
+    width: 44px;
+  }
+  .admin-shell .main {
+    padding-bottom: 100px;
+  }
+  .admin-overview-grid,
+  .admin-health {
+    grid-template-columns: 1fr;
+  }
+  .admin-filters input {
+    min-width: 0;
+    width: 100%;
+  }
+  .admin-filters .toolbarleft {
+    width: 100%;
+  }
+  .admin-metrics {
+    gap: 10px;
+  }
+  .admin-metrics .card {
+    padding: 16px;
+  }
+}

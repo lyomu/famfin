@@ -1,3 +1,6 @@
+import { AdminController } from './admin/admin.controller.js';
+import { AdminAuthService } from './admin/auth.service.js';
+import { AdminOperationsService } from './admin/operations.service.js';
 import { Module } from '@nestjs/common';
 import type { DynamicModule } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
@@ -54,6 +57,7 @@ export class AppModule {
     return {
       module: AppModule,
       controllers: [
+        AdminController,
         HealthController,
         AuthController,
         UsersController,
@@ -70,6 +74,8 @@ export class AppModule {
         BillsController,
       ],
       providers: [
+        AdminAuthService,
+        AdminOperationsService,
         { provide: ENV, useValue: env },
         { provide: CLOCK, useValue: overrides.clock ?? systemClock },
         PrismaService,

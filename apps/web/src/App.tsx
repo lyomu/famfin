@@ -28,6 +28,7 @@ import { BillingPage } from './pages/Billing';
 import { EmptyState, ErrorState, Skeleton, Toast } from './components/ui';
 import { applyTheme, readTheme } from './theme';
 import type { Theme } from './theme';
+import { AdminApp } from './admin/AdminApp';
 
 function Auth({ onReady }: { onReady: () => void }) {
   const [mode, setMode] = useState<'login' | 'signup' | 'verify' | 'forgot' | 'reset'>('login');
@@ -306,7 +307,9 @@ function Shell({
     retry: false,
   });
   const actionRole =
-    billing.data?.entitlement?.status === 'past_due' ? 'viewer' : (household?.role ?? 'viewer');
+    household?.suspended || billing.data?.entitlement?.status === 'past_due'
+      ? 'viewer'
+      : (household?.role ?? 'viewer');
   useEffect(() => {
     if (!toast) return;
     const t = setTimeout(() => setToast(''), 4000);
@@ -505,8 +508,23 @@ function Shell({
         )}
         {switching ? (
           <Skeleton />
+        ) : household.suspended &&
+          !['/settings', '/billing', '/reports'].includes(location.pathname) ? (
+          <section className="card">
+            <h1>Household access restricted</h1>
+            <p>
+              Your household is temporarily suspended. Personal settings, billing and authorised
+              exports remain available.
+            </p>
+            {household.role === 'owner' && (
+              <Link className="btn secondary" to="/reports">
+                Export household data
+              </Link>
+            )}
+          </section>
         ) : ['expired', 'canceled'].includes(billing.data?.entitlement?.status ?? '') &&
-          !['/settings', '/billing'].includes(location.pathname) ? (
+          !['/settings', '/billing'].includes(location.pathname) &&
+          !(household.suspended && location.pathname === '/reports') ? (
           <section className="card">
             <h1>Subscription ended</h1>
             <p>
@@ -563,7 +581,15 @@ function Shell({
             />
             <Route
               path="/reports"
-              element={<ReportsPage hid={hid} role={household.role} notify={setToast} />}
+              element={
+                <ReportsPage
+                  hid={hid}
+                  role={household.role}
+                  notify={setToast}
+                  expired={household.suspended}
+                  restrictedTitle="Household export"
+                />
+              }
             />
             <Route
               path="/billing"
@@ -583,9 +609,10 @@ function Shell({
                   role={household.role}
                   user={user}
                   householdName={household.name}
-                  canRename={['trialing', 'active'].includes(
-                    billing.data?.entitlement?.status ?? '',
-                  )}
+                  canRename={
+                    !household.suspended &&
+                    ['trialing', 'active'].includes(billing.data?.entitlement?.status ?? '')
+                  }
                   signout={() => void signout()}
                 />
               }
@@ -687,7 +714,10 @@ function Root() {
 export function App() {
   return (
     <BrowserRouter>
-      <Root />
+      <Routes>
+        <Route path="/admin/*" element={<AdminApp />} />
+        <Route path="*" element={<Root />} />
+      </Routes>
     </BrowserRouter>
   );
 }

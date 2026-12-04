@@ -4,6 +4,7 @@ export type Household = {
   name: string;
   role: 'owner' | 'administrator' | 'contributor' | 'viewer';
   active: boolean;
+  suspended: boolean;
 };
 export type Me = {
   id: string;

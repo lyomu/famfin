@@ -41,6 +41,52 @@ async function hold(subjectType: string, subjectId: string) {
   });
 }
 
+test('a committed operator hold serializes with cleanup and preserves the subject', async () => {
+  const event = await prisma.providerEvent.create({
+    data: {
+      provider: 'mpesa',
+      dedupeHash: randomUUID(),
+      outcome: 'rejected',
+      receivedAt: new Date(now.getTime() - 200 * DAY),
+      processedAt: new Date(now.getTime() - 190 * DAY),
+    },
+  });
+  let release!: () => void, acquired!: () => void;
+  const barrier = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const locked = new Promise<void>((resolve) => {
+    acquired = resolve;
+  });
+  const placement = prisma.$transaction(async (tx) => {
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(47203420)`;
+    await tx.retentionHold.create({
+      data: {
+        subjectType: 'provider_event',
+        subjectId: event.id,
+        reason: 'Concurrent operator hold',
+      },
+    });
+    acquired();
+    await barrier;
+  });
+  await locked;
+  let completed = false;
+  const sweep = sweepRetention(prisma, now).then((result) => {
+    completed = true;
+    return result;
+  });
+  try {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(completed, false, 'cleanup waits for operator transaction');
+  } finally {
+    release();
+  }
+  await placement;
+  await sweep;
+  assert.ok(await prisma.providerEvent.findUnique({ where: { id: event.id } }));
+});
+
 test('audit DELETE trigger enforces the two-year cutoff and active holds; UPDATE and TRUNCATE remain forbidden', async () => {
   const h = await household();
   const old = await prisma.auditEvent.create({
