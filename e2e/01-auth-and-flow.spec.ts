@@ -8,10 +8,10 @@ test.describe('sign-up, session and persistence', () => {
     await signUpViaUi(page, { household: 'Storage check household' });
     await expect(page.getByText('No transactions yet.')).toBeVisible();
     await expect(page.getByText('No budgets for this month yet.')).toBeVisible();
-    for (const label of ['Income', 'Expenses', 'Net (income − expenses)']) {
-      await expect(page.locator('.card', { hasText: label }).first().locator('.amount')).toHaveText(
-        'KES 0',
-      );
+    for (const label of ['Monthly income', 'Monthly spending', 'Net movement']) {
+      await expect(
+        page.locator('.metric', { hasText: label }).first().locator('strong').first(),
+      ).toHaveText('KES 0');
     }
     // No fake data and no cash-balance claim.
     await expect(page.getByText('Available balance')).toHaveCount(0);
@@ -45,13 +45,17 @@ test.describe('sign-up, session and persistence', () => {
   }) => {
     await signUpViaUi(page);
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Your household at a glance' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening),/ }),
+    ).toBeVisible();
     await page.getByRole('button', { name: 'Log out' }).click();
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
     await page.goBack().catch(() => undefined);
-    await expect(page.getByText('Your household at a glance')).toHaveCount(0);
+    await expect(
+      page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening),/ }),
+    ).toHaveCount(0);
   });
 
   test('a wrong 6-digit code is rejected with a clear error', async ({ page }) => {
@@ -105,12 +109,12 @@ test.describe('transaction → budget → dashboard, persisted across reload and
 
     await page.getByRole('link', { name: 'Overview' }).click();
     const stat = (label: string) =>
-      page.locator('.card', { hasText: label }).first().locator('.amount');
-    await expect(stat('Income')).toHaveText('KES 100,000');
-    await expect(stat('Expenses')).toHaveText('KES 1,250.50');
-    await expect(stat('Net (income − expenses)')).toHaveText('KES 98,749.50');
-    await expect(page.locator('.progressrow', { hasText: 'Food & groceries' })).toContainText(
-      'KES 1,250.50 / KES 2,000',
+      page.locator('.metric', { hasText: label }).first().locator('strong').first();
+    await expect(stat('Monthly income')).toHaveText('KES 100,000');
+    await expect(stat('Monthly spending')).toHaveText('KES 1,250.50');
+    await expect(stat('Net movement')).toHaveText('KES 98,749.50');
+    await expect(page.locator('.budget-row', { hasText: 'Food & groceries' })).toContainText(
+      'KES 1,250.50 of KES 2,000',
     );
     await expect(page.locator('.transaction', { hasText: 'Weekly groceries' })).toContainText(
       'Food & groceries',
@@ -118,13 +122,17 @@ test.describe('transaction → budget → dashboard, persisted across reload and
 
     // Reload: same numbers (server is the source of truth, nothing local).
     await page.reload();
-    await expect(stat('Expenses')).toHaveText('KES 1,250.50');
+    await expect(stat('Monthly spending')).toHaveText('KES 1,250.50');
 
     // Second device: log in, pass the new-device code, see exactly the same data.
     const second = await newDevice(browser);
     await loginViaUi(second.page, email);
     await expect(
-      second.page.locator('.card', { hasText: 'Expenses' }).first().locator('.amount'),
+      second.page
+        .locator('.metric', { hasText: 'Monthly spending' })
+        .first()
+        .locator('strong')
+        .first(),
     ).toHaveText('KES 1,250.50');
     await second.page.getByRole('link', { name: 'Transactions' }).click();
     await expect(second.page.getByRole('row', { name: /Weekly groceries/ })).toBeVisible();
@@ -152,6 +160,6 @@ test.describe('transaction → budget → dashboard, persisted across reload and
       .click();
     await expect(page.getByRole('row', { name: /Weekly groceries/ })).toHaveCount(0);
     await page.getByRole('link', { name: 'Overview' }).click();
-    await expect(stat('Expenses')).toHaveText('KES 0');
+    await expect(stat('Monthly spending')).toHaveText('KES 0');
   });
 });

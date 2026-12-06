@@ -10,9 +10,9 @@ const env = {
   DATABASE_URL:
     process.env.DATABASE_URL ?? 'postgresql://famfin:famfin_dev_only@127.0.0.1:5433/famfin',
   REDIS_URL: process.env.REDIS_URL ?? 'redis://127.0.0.1:6379',
-  APP_BASE_URL: 'http://localhost:5173',
-  API_BASE_URL: 'http://localhost:3000',
-  CORS_ORIGINS: 'http://localhost:5173',
+  APP_BASE_URL: process.env.APP_BASE_URL ?? 'http://localhost:5173',
+  API_BASE_URL: process.env.API_BASE_URL ?? 'http://localhost:3000',
+  CORS_ORIGINS: process.env.APP_BASE_URL ?? 'http://localhost:5173',
   JWT_ACCESS_SECRET: 'dev-only-jwt-access-secret-replace-me-0001',
   REFRESH_TOKEN_PEPPER: 'dev-only-refresh-token-pepper-replace-me-0002',
   OTP_HMAC_SECRET: 'dev-only-otp-hmac-secret-replace-me-000003',
@@ -37,9 +37,23 @@ const e2eRedis = new URL(env.REDIS_URL);
 if (
   !['127.0.0.1', 'localhost'].includes(e2eDb.hostname) ||
   !['127.0.0.1', 'localhost'].includes(e2eRedis.hostname) ||
-  !['famfin', 'famfin_ci'].includes(e2eDb.pathname.slice(1))
+  (!['famfin', 'famfin_ci'].includes(e2eDb.pathname.slice(1)) &&
+    !/^\/famfin_admin_int_[a-z0-9_]+$/.test(e2eDb.pathname))
 )
   throw new Error('E2E requires loopback Postgres/Redis and a disposable famfin database');
+const webUrl = new URL(env.APP_BASE_URL),
+  apiUrl = new URL(env.API_BASE_URL);
+for (const url of [webUrl, apiUrl]) {
+  if (
+    !['localhost', '127.0.0.1'].includes(url.hostname) ||
+    url.protocol !== 'http:' ||
+    url.pathname !== '/' ||
+    url.search ||
+    url.hash
+  )
+    throw new Error('E2E app/API URLs must be loopback HTTP origins.');
+}
+env.PORT = apiUrl.port || '80';
 // Never pass inherited payment credentials to a browser test process.
 for (const key of [
   'MPESA_CONSUMER_KEY',
@@ -84,8 +98,13 @@ async function waitFor(url, ms = 60000) {
   throw new Error(`timeout waiting for ${url}`);
 }
 
-run('pnpm', ['exec', 'vite', '--port', '5173', '--strictPort'], 'apps/web');
+// Invoke Vite directly so cleanup owns the Node process on Windows too (no shell child tree).
+run(
+  process.execPath,
+  ['node_modules/vite/bin/vite.js', '--port', webUrl.port || '80', '--strictPort'],
+  'apps/web',
+);
 run('node', ['dist/main.js'], 'apps/worker');
-await waitFor('http://localhost:5173/');
+await waitFor(env.APP_BASE_URL);
 run('node', ['dist/main.js'], 'apps/api');
 await new Promise(() => {}); // keep running until Playwright stops us

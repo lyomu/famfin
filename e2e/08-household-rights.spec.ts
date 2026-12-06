@@ -21,7 +21,7 @@ test('owner offers an ownership transfer in the UI; the named member accepts it 
   });
 
   // Owner invites Alex as Administrator through the real form; Alex accepts and switches over.
-  await page.getByRole('link', { name: 'Household' }).click();
+  await page.getByRole('link', { name: 'Household', exact: true }).click();
   await page.getByRole('button', { name: 'Invite member' }).click();
   await page.getByLabel('Email').fill(adminEmail);
   await page.getByLabel('Role').selectOption('administrator');
@@ -30,7 +30,7 @@ test('owner offers an ownership transfer in the UI; the named member accepts it 
   await second.page.goto(`${link.pathname}${link.search}`);
   await second.page.getByRole('button', { name: 'Accept invitation' }).click();
   await second.page.locator('#household-switch').selectOption({ label: 'Rights owner house' });
-  await second.page.getByRole('link', { name: 'Household' }).click();
+  await second.page.getByRole('link', { name: 'Household', exact: true }).click();
   await expect(second.page.getByRole('heading', { name: 'Household', level: 1 })).toBeVisible();
   // A non-owner never sees the Owner-only ownership/closure controls.
   await expect(second.page.getByRole('heading', { name: 'Ownership & closure' })).toHaveCount(0);

@@ -91,7 +91,9 @@ export function Modal({
 }) {
   const titleId = useId(),
     ref = useRef<HTMLDivElement>(null),
-    returnFocus = useRef<HTMLElement | null>(null);
+    returnFocus = useRef<HTMLElement | null>(null),
+    closeHandler = useRef(onClose);
+  closeHandler.current = onClose;
   useEffect(() => {
     returnFocus.current = document.activeElement as HTMLElement;
     (
@@ -100,7 +102,7 @@ export function Modal({
       ) ?? ref.current?.querySelector<HTMLElement>('button.btn:not([disabled]), button')
     )?.focus();
     const key = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') closeHandler.current();
       if (event.key === 'Tab' && ref.current) {
         const items = [
           ...ref.current.querySelectorAll<HTMLElement>(
@@ -124,7 +126,7 @@ export function Modal({
       document.removeEventListener('keydown', key);
       returnFocus.current?.focus();
     };
-  }, [onClose]);
+  }, []);
   return (
     <div className="modalback show">
       <div className="modal" role="dialog" aria-modal="true" aria-labelledby={titleId} ref={ref}>

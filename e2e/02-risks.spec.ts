@@ -16,15 +16,15 @@ test.describe('known risks from the Phase 2 report', () => {
       const other = await context.newPage();
       await other.goto('/');
       await expect(
-        other.getByRole('heading', { name: 'Your household at a glance' }),
+        other.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening),/ }),
       ).toBeVisible();
       for (let i = 0; i < 4; i++) {
         await Promise.all([page.reload(), other.reload()]);
         await expect(
-          page.getByRole('heading', { name: 'Your household at a glance' }),
+          page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening),/ }),
         ).toBeVisible();
         await expect(
-          other.getByRole('heading', { name: 'Your household at a glance' }),
+          other.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening),/ }),
         ).toBeVisible();
       }
     });

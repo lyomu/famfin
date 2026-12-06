@@ -1,4 +1,12 @@
 import { AdminController } from './admin/admin.controller.js';
+import {
+  AdminSupportController,
+  AdminAnnouncementsController,
+  SupportController,
+  AnnouncementsController,
+} from './communications/controllers.js';
+import { SupportService } from './communications/support.service.js';
+import { AnnouncementsService } from './communications/announcements.service.js';
 import { AdminAuthService } from './admin/auth.service.js';
 import { AdminOperationsService } from './admin/operations.service.js';
 import { Module } from '@nestjs/common';
@@ -57,6 +65,10 @@ export class AppModule {
     return {
       module: AppModule,
       controllers: [
+        AdminSupportController,
+        AdminAnnouncementsController,
+        SupportController,
+        AnnouncementsController,
         AdminController,
         HealthController,
         AuthController,
@@ -74,6 +86,8 @@ export class AppModule {
         BillsController,
       ],
       providers: [
+        SupportService,
+        AnnouncementsService,
         AdminAuthService,
         AdminOperationsService,
         { provide: ENV, useValue: env },

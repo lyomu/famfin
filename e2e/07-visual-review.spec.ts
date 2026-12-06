@@ -12,7 +12,7 @@ import { addTransactionViaUi, signUpViaUi } from './helpers.js';
  * reachable primary action, and no native dialogs.
  */
 const PAGES: { link: string; h1: string | RegExp; slug: string }[] = [
-  { link: 'Overview', h1: 'Your household at a glance', slug: 'dashboard' },
+  { link: 'Overview', h1: /^Good (morning|afternoon|evening),/, slug: 'dashboard' },
   { link: 'Transactions', h1: 'Transactions', slug: 'transactions' },
   { link: 'Budgets', h1: 'Budgets', slug: 'budgets' },
   { link: 'Savings goals', h1: 'Savings goals', slug: 'goals' },
@@ -48,7 +48,7 @@ test('all core pages: single h1, no overflow, 390/1440 light/dark screenshots, b
   });
 
   for (const { link, h1, slug } of PAGES) {
-    await page.getByRole('link', { name: link }).click();
+    await page.getByRole('link', { name: link, exact: true }).click();
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(h1);
 

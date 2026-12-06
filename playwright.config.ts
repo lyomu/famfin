@@ -9,6 +9,7 @@ const channel = process.env.BROWSER_CHANNEL ?? 'msedge';
 
 export default defineConfig({
   testDir: 'e2e',
+  testIgnore: '**/operator/**',
   globalSetup: './e2e/global-setup.ts',
   timeout: 60_000,
   expect: { timeout: 10_000 },
@@ -18,7 +19,7 @@ export default defineConfig({
   reporter: [['list']],
   outputDir: 'e2e/.results',
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL: process.env.APP_BASE_URL ?? 'http://localhost:5173',
     channel: channel === 'chromium' ? undefined : channel,
     locale: 'en-KE',
     timezoneId: 'Africa/Nairobi',
@@ -27,7 +28,7 @@ export default defineConfig({
   },
   webServer: {
     command: 'node scripts/e2e-stack.mjs',
-    url: 'http://localhost:3000/api/v1/health/ready',
+    url: `${process.env.API_BASE_URL ?? 'http://localhost:3000'}/api/v1/health/ready`,
     // A reused developer API can have different auth limits, provider mode, DB or Redis prefix.
     // The E2E stack must own the server so its fixtures and rate limits are deterministic.
     reuseExistingServer: false,

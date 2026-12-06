@@ -24,6 +24,8 @@ import { BillsPage } from './pages/Bills';
 import { HouseholdPage } from './pages/Household';
 import { ReportsPage } from './pages/Reports';
 import { SettingsPage } from './pages/Settings';
+import { SupportPage } from './pages/Support';
+import { UpdateBanner, UpdatesPage, UnsubscribePage } from './pages/Updates';
 import { BillingPage } from './pages/Billing';
 import { EmptyState, ErrorState, Skeleton, Toast } from './components/ui';
 import { applyTheme, readTheme } from './theme';
@@ -275,6 +277,8 @@ const nav: readonly [string, string, IconName][] = [
   ['/reports', 'Reports', 'chart'],
   ['/billing', 'Billing', 'card'],
   ['/settings', 'Settings', 'settings'],
+  ['/support', 'Support', 'users'],
+  ['/updates', 'Product updates', 'bell'],
 ];
 function Shell({
   user,
@@ -358,7 +362,22 @@ function Shell({
   if (!household)
     return (
       <main className="main auth-main">
-        {location.pathname === '/settings' ? (
+        <nav className="toolbarleft" aria-label="Personal navigation">
+          <Link to="/settings">Personal settings</Link>
+          <Link to="/support">Support</Link>
+          <Link to="/updates">Product updates</Link>
+        </nav>
+        {location.pathname === '/support' ? (
+          <>
+            <Link to="/settings">Personal settings</Link>
+            <SupportPage />
+          </>
+        ) : location.pathname === '/updates' ? (
+          <>
+            <Link to="/support">Support</Link>
+            <UpdatesPage />
+          </>
+        ) : location.pathname === '/settings' ? (
           <SettingsPage
             hid=""
             role="viewer"
@@ -388,6 +407,8 @@ function Shell({
             </Routes>
             <Link to={`/accept-invite${location.search}`}>Accept invitation</Link>
             <Link to="/settings">Personal settings</Link>
+            <Link to="/support">Support</Link>
+            <Link to="/updates">Product updates</Link>
             <button className="btn secondary" onClick={() => void signout()}>
               Log out
             </button>
@@ -506,10 +527,13 @@ function Shell({
             <Link to="/billing">Review billing</Link>
           </p>
         )}
+        <UpdateBanner />
         {switching ? (
           <Skeleton />
         ) : household.suspended &&
-          !['/settings', '/billing', '/reports'].includes(location.pathname) ? (
+          !['/settings', '/billing', '/reports', '/support', '/updates'].includes(
+            location.pathname,
+          ) ? (
           <section className="card">
             <h1>Household access restricted</h1>
             <p>
@@ -523,7 +547,7 @@ function Shell({
             )}
           </section>
         ) : ['expired', 'canceled'].includes(billing.data?.entitlement?.status ?? '') &&
-          !['/settings', '/billing'].includes(location.pathname) &&
+          !['/settings', '/billing', '/support', '/updates'].includes(location.pathname) &&
           !(household.suspended && location.pathname === '/reports') ? (
           <section className="card">
             <h1>Subscription ended</h1>
@@ -540,6 +564,8 @@ function Shell({
           </section>
         ) : (
           <Routes>
+            <Route path="/support" element={<SupportPage />} />
+            <Route path="/updates" element={<UpdatesPage />} />
             <Route
               path="/"
               element={
@@ -716,6 +742,7 @@ export function App() {
     <BrowserRouter>
       <Routes>
         <Route path="/admin/*" element={<AdminApp />} />
+        <Route path="/unsubscribe" element={<UnsubscribePage />} />
         <Route path="*" element={<Root />} />
       </Routes>
     </BrowserRouter>

@@ -1,3 +1,4 @@
+export * from './communications.js';
 /**
  * Shared API types. Phase 0 contains only the health contract.
  * From Phase 1 these are generated from / checked against the API's OpenAPI document in CI.

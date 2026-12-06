@@ -8,6 +8,7 @@ import { reconcileBilling, sweepBilling } from './billing.js';
 import { handleSystemJob, SYSTEM_QUEUE } from './system-queue.js';
 import { sweepBills, sweepBudgets, sweepTrials, systemWorkerClock } from './notifications.js';
 import { sweepRetention } from './retention.js';
+import { sweepCampaigns } from './campaigns.js';
 
 const OUTBOX_QUEUE = 'outbox';
 const POLL_MS = 2000;
@@ -32,6 +33,11 @@ const connection = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
 const billingDeps = { prisma, redis: connection, env, clock: systemWorkerClock };
 const prefix = env.REDIS_KEY_PREFIX + 'bull';
 const systemQueue = new Queue(SYSTEM_QUEUE, { connection, prefix });
+await systemQueue.upsertJobScheduler(
+  'announcement-campaigns',
+  { every: 10000 },
+  { name: 'announcement-campaigns', data: {} },
+);
 await systemQueue.upsertJobScheduler(
   'trial-daily',
   { pattern: '0 0 6 * * *', tz: 'Africa/Nairobi' },
@@ -66,6 +72,8 @@ if (env.RETENTION_JOBS_ENABLED)
 const systemWorker = new Worker(
   SYSTEM_QUEUE,
   async (job) => {
+    if (job.name === 'announcement-campaigns')
+      return sweepCampaigns(prisma, new Date(), env.NODE_ENV === 'production');
     if (job.name === 'trial-daily') return sweepTrials(prisma, systemWorkerClock);
     if (job.name === 'bill-daily') return sweepBills(prisma, systemWorkerClock);
     if (job.name === 'budget-daily') return sweepBudgets(prisma, systemWorkerClock);
@@ -96,6 +104,8 @@ const outboxWorker = new Worker(
         otpHmacSecret: env.OTP_HMAC_SECRET,
         appBaseUrl: env.APP_BASE_URL,
         from: env.EMAIL_FROM_ADDRESS,
+        unsubscribePepper: env.REFRESH_TOKEN_PEPPER,
+        production: env.NODE_ENV === 'production',
       },
       String(job.data.eventId),
     );

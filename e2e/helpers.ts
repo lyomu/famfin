@@ -4,10 +4,10 @@ import { expect } from '@playwright/test';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 import pg from 'pg';
 
-export const API = 'http://localhost:3000/api/v1';
+export const API = `${process.env.API_BASE_URL ?? 'http://localhost:3000'}/api/v1`;
 export const MAILPIT = 'http://127.0.0.1:8025';
 export const PASSWORD = 'correct horse battery staple';
-export const ORIGIN = 'http://localhost:5173';
+export const ORIGIN = process.env.APP_BASE_URL ?? 'http://localhost:5173';
 const DATABASE_URL =
   process.env.DATABASE_URL ?? 'postgresql://famfin:famfin_dev_only@127.0.0.1:5433/famfin';
 
@@ -19,13 +19,18 @@ export const today = () => {
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Newest email to `to`, optionally only once there are more than `after` messages (for resends). */
-async function mailTo(to: string, after = 0): Promise<any> {
+const seenMail = new Map<string, Set<string>>();
+async function mailTo(to: string, after = 0, subject?: string): Promise<any> {
   const end = Date.now() + 25_000;
   while (Date.now() < end) {
     const r = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${to}`)}`);
     const { messages } = (await r.json()) as { messages: { ID: string }[] };
     if (messages.length > after) {
-      return (await fetch(`${MAILPIT}/api/v1/message/${messages[0]!.ID}`)).json();
+      for (const message of messages) {
+        if (after > 0 && seenMail.get(to)?.has(message.ID)) continue;
+        const full = await (await fetch(`${MAILPIT}/api/v1/message/${message.ID}`)).json();
+        if (!subject || full.Subject === subject) return full;
+      }
     }
     await sleep(250);
   }
@@ -33,13 +38,22 @@ async function mailTo(to: string, after = 0): Promise<any> {
 }
 export async function mailCount(to: string): Promise<number> {
   const r = await fetch(`${MAILPIT}/api/v1/search?query=${encodeURIComponent(`to:${to}`)}`);
-  return ((await r.json()) as { messages: unknown[] }).messages.length;
+  const { messages } = (await r.json()) as { messages: { ID: string }[] };
+  seenMail.set(to, new Set(messages.map((m) => m.ID)));
+  return messages.length;
 }
 export async function latestCode(email: string, after = 0): Promise<string> {
-  const m = await mailTo(email, after);
+  const m = await mailTo(email, after, 'Your FamFin verification code');
   const code = /\b(\d{6})\b/.exec(m.Text)?.[1];
   if (!code) throw new Error('no 6-digit code in email');
   return code;
+}
+/** Waits for a particular non-secret email without printing the mailbox or message. */
+export async function deliveredMail(
+  email: string,
+  subject: string,
+): Promise<{ Subject: string; Text: string }> {
+  return mailTo(email, 0, subject);
 }
 export async function inviteLink(email: string): Promise<string> {
   // The mailbox may already hold an OTP email; wait for the actual invitation.
@@ -73,7 +87,9 @@ export async function signUpViaUi(
   await page.getByRole('button', { name: 'Create account' }).click();
   await page.getByLabel('6-digit email code').fill(await latestCode(email));
   await page.getByRole('button', { name: 'Verify', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Your household at a glance' })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening),/ }),
+  ).toBeVisible();
   return email;
 }
 
@@ -85,7 +101,7 @@ export async function loginViaUi(page: Page, email: string, password = PASSWORD)
   const before = await mailCount(email);
   await page.getByRole('button', { name: 'Log in', exact: true }).click();
   const code = page.getByLabel('6-digit email code');
-  const dash = page.getByRole('heading', { name: 'Your household at a glance' });
+  const dash = page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening),/ });
   await expect(code.or(dash)).toBeVisible();
   if (await code.isVisible()) {
     await code.fill(await latestCode(email, before));
@@ -242,6 +258,10 @@ export async function setSubscription(email: string, status: 'expired' | 'triali
 export async function newDevice(
   browser: Browser,
 ): Promise<{ context: BrowserContext; page: Page }> {
-  const context = await browser.newContext({ locale: 'en-KE', timezoneId: 'Africa/Nairobi' });
+  const context = await browser.newContext({
+    baseURL: ORIGIN,
+    locale: 'en-KE',
+    timezoneId: 'Africa/Nairobi',
+  });
   return { context, page: await context.newPage() };
 }

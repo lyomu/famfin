@@ -49,6 +49,11 @@ enum CategoryType {
 }
 
 model User {
+  supportTickets SupportTicket[]
+  supportMessages SupportMessage[]
+  announcements Announcement[]
+  campaignRecipients CampaignRecipient[]
+  announcementDismissals AnnouncementDismissal[]
   id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   email           String    @unique // stored normalised (lower-case, trimmed); CHECK in migration
   emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(6)
@@ -88,6 +93,84 @@ model User {
   dataRightsRequests DataRightsRequest[]
 
   @@map("users")
+}
+
+model SupportTicket {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  subject String
+  status String @default("open")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  messages SupportMessage[]
+  @@index([userId, updatedAt])
+  @@map("support_tickets")
+}
+
+model SupportMessage {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ticketId String @map("ticket_id") @db.Uuid
+  authorUserId String @map("author_user_id") @db.Uuid
+  authorKind String @map("author_kind")
+  body String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  ticket SupportTicket @relation(fields: [ticketId], references: [id], onDelete: Restrict)
+  author User @relation(fields: [authorUserId], references: [id], onDelete: Restrict)
+  @@index([ticketId, createdAt, id])
+  @@map("support_messages")
+}
+
+model Announcement {
+  id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  createdBy String @map("created_by") @db.Uuid
+  title String
+  body String
+  emailEnabled Boolean @default(false) @map("email_enabled")
+  status String @default("draft")
+  version Int @default(1)
+  startsAt DateTime @map("starts_at") @db.Timestamptz(6)
+  expiresAt DateTime @map("expires_at") @db.Timestamptz(6)
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(6)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
+  creator User @relation(fields: [createdBy], references: [id], onDelete: Restrict)
+  campaign AnnouncementCampaign?
+  dismissals AnnouncementDismissal[]
+  @@index([status, startsAt, expiresAt])
+  @@map("announcements")
+}
+
+/// Content and publication audience are immutable; only recipient queuedAt may advance.
+model AnnouncementCampaign {
+  id String @id @db.Uuid
+  title String
+  body String
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  announcement Announcement @relation(fields: [id], references: [id], onDelete: Restrict)
+  recipients CampaignRecipient[]
+  @@map("announcement_campaigns")
+}
+
+model CampaignRecipient {
+  campaignId String @map("campaign_id") @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  queuedAt DateTime? @map("queued_at") @db.Timestamptz(6)
+  campaign AnnouncementCampaign @relation(fields: [campaignId], references: [id], onDelete: Restrict)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  @@id([campaignId, userId])
+  @@index([queuedAt, campaignId])
+  @@map("campaign_recipients")
+}
+
+model AnnouncementDismissal {
+  announcementId String @map("announcement_id") @db.Uuid
+  userId String @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  announcement Announcement @relation(fields: [announcementId], references: [id], onDelete: Restrict)
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+  @@id([announcementId, userId])
+  @@map("announcement_dismissals")
 }
 
 model Household {

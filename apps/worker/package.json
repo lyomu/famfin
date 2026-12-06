@@ -9,7 +9,8 @@
     "start": "node dist/main.js",
     "start:dev": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
     "test": "tsc -p tsconfig.json && node --test \"dist/**/*.spec.js\"",
-    "test:integration": "tsc -p tsconfig.json && node --test --test-concurrency=1 \"dist/integration/**/*.int.js\""
+    "test:integration": "tsc -p tsconfig.json && node --test --test-concurrency=1 \"dist/integration/**/*.int.js\"",
+    "test:campaigns": "tsc -p tsconfig.json && node --test --test-concurrency=1 dist/operator-tests/campaigns.int.js"
   },
   "dependencies": {
     "@famfin/config": "workspace:^",

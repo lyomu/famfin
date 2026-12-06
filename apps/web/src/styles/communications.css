@@ -1,0 +1,50 @@
+.communications {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.communications h1,
+.communications h2 {
+  overflow-wrap: anywhere;
+}
+.communications textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 120px;
+}
+.communications .toolbar {
+  flex-wrap: wrap;
+}
+.communication-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 75ch;
+}
+.support-thread {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.support-thread li {
+  padding-block: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.support-thread time {
+  color: var(--muted);
+  font-size: 12px;
+}
+.communication-pagination {
+  margin-top: 16px;
+  gap: 12px;
+}
+.communication-preview {
+  padding-block: 16px;
+  border-block: 1px solid var(--line);
+}
+.communications .toolbarleft {
+  flex-wrap: wrap;
+}
+.communications :is(.sub, time, .field label),
+.modal:has(.communication-preview) .field label {
+  color: var(--ink);
+}

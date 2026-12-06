@@ -6,6 +6,7 @@ import {
   renderNotification,
   renderOtp,
   unseal,
+  unsubscribeToken,
 } from '@famfin/mail';
 import type { MailProvider, RenderedEmail } from '@famfin/mail';
 import { nairobiDate } from './notifications.js';
@@ -17,6 +18,8 @@ export interface DispatchDeps {
   otpHmacSecret: string;
   appBaseUrl: string;
   from: string;
+  unsubscribePepper?: string;
+  production?: boolean;
 }
 
 export type DispatchOutcome = 'sent' | 'retry' | 'failed' | 'expired' | 'skipped' | 'not_pending';
@@ -139,6 +142,11 @@ export async function dispatchOutboxEvent(
         });
       } else if (ev.type.startsWith('email.') && ev.recipientUserId) {
         const name = ev.type.slice(6);
+        if (name === 'product_announcement') {
+          // Consent and account status cannot change between this check and provider handoff.
+          await tx.$queryRaw`SELECT id FROM users WHERE id=${ev.recipientUserId}::uuid FOR SHARE`;
+          await tx.$queryRaw`SELECT user_id FROM notification_preferences WHERE user_id=${ev.recipientUserId}::uuid FOR SHARE`;
+        }
         const user = await tx.user.findUnique({
           where: { id: ev.recipientUserId },
           include: { notificationPreferences: true },
@@ -297,6 +305,69 @@ export async function dispatchOutboxEvent(
             return finish('expired', { status: 'skipped', error: 'trial_inactive' }, 'skipped');
           mail = renderNotification(name, {
             date: subscription.trialEndsAt.toISOString().slice(0, 10),
+          });
+        } else if (name === 'support_reply') {
+          const ticket = await tx.supportTicket.findUnique({
+            where: { id: String(payload.ticketId) },
+          });
+          const message = ticket
+            ? await tx.supportMessage.findFirst({
+                where: { id: String(payload.messageId), ticketId: ticket.id },
+              })
+            : null;
+          const founder = payload.audience === 'founder';
+          const grant = founder
+            ? await tx.platformOwner.findFirst({ where: { userId: user.id, revokedAt: null } })
+            : null;
+          if (
+            !ticket ||
+            !message ||
+            (founder
+              ? !grant || message.authorKind !== 'customer'
+              : ticket.userId !== user.id || message.authorKind !== 'founder')
+          )
+            return finish(
+              'expired',
+              { status: 'skipped', error: 'support_access_changed' },
+              'skipped',
+            );
+          mail = renderNotification('support_reply', {
+            url: `${deps.appBaseUrl}${founder ? '/admin/support' : '/support'}?ticket=${ticket.id}`,
+          });
+        } else if (name === 'product_announcement') {
+          // Shared lock held through provider send: cancellation waits for in-flight sends,
+          // then prevents all remaining jobs. No outbox update is needed by cancellation.
+          const id = String(payload.campaignId);
+          await tx.$queryRaw`SELECT id FROM announcements WHERE id=${id}::uuid FOR SHARE`;
+          const campaign = await tx.announcementCampaign.findUnique({
+            where: { id },
+            include: { announcement: true },
+          });
+          const recipient = await tx.campaignRecipient.findUnique({
+            where: { campaignId_userId: { campaignId: id, userId: user.id } },
+          });
+          if (
+            deps.production ||
+            !deps.unsubscribePepper ||
+            !recipient ||
+            !campaign ||
+            campaign.announcement.status !== 'published' ||
+            campaign.announcement.startsAt > now ||
+            campaign.announcement.expiresAt <= now ||
+            user.notificationPreferences?.productUpdates !== true
+          )
+            return finish(
+              'expired',
+              { status: 'skipped', error: 'campaign_ineligible' },
+              'skipped',
+            );
+          const token = unsubscribeToken(deps.unsubscribePepper, user.id, id);
+          const params = new URLSearchParams({ userId: user.id, campaignId: id, token });
+          // Fragment keeps the capability out of HTTP access logs and referrers.
+          mail = renderNotification('product_announcement', {
+            title: campaign.title,
+            body: campaign.body,
+            unsubscribeUrl: `${deps.appBaseUrl}/unsubscribe#${params}`,
           });
         } else if (name === 'welcome') {
           mail = renderNotification('welcome', { name: user.fullName });

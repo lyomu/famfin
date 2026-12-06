@@ -17,6 +17,8 @@ import { errorText } from '../api/client';
 import { applyTheme, readTheme } from '../theme';
 import { adminRequest, onAdminSignedOut, refreshAdmin, setAdminToken } from './client';
 import './admin.css';
+import { SupportPage } from '../pages/Support';
+import { AnnouncementsPage } from './Announcements';
 
 const client = new QueryClient({
   defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } },
@@ -33,6 +35,8 @@ const nav: { path: string; label: string; icon: IconName }[] = [
   { path: 'holds', label: 'Preservation holds', icon: 'target' },
   { path: 'audit', label: 'Audit history', icon: 'chart' },
   { path: 'health', label: 'Service health', icon: 'sun' },
+  { path: 'support', label: 'Support', icon: 'users' },
+  { path: 'announcements', label: 'Announcements', icon: 'bell' },
 ];
 const descriptions: Record<AdminResource, string> = {
   users: 'Manage account access and sessions.',
@@ -933,7 +937,7 @@ function Shell({ profile, signout }: { profile: AdminProfile; signout: () => Pro
         <Routes>
           <Route index element={<Overview />} />
           {nav
-            .filter((n) => n.path && n.path !== 'health')
+            .filter((n) => n.path && !['health', 'support', 'announcements'].includes(n.path))
             .map((item) => (
               <Route
                 key={item.path}
@@ -949,6 +953,8 @@ function Shell({ profile, signout }: { profile: AdminProfile; signout: () => Pro
               />
             ))}
           <Route path="health" element={<HealthPage />} />
+          <Route path="support" element={<SupportPage founder />} />
+          <Route path="announcements" element={<AnnouncementsPage />} />
           <Route path="login" element={<Navigate to="/admin" replace />} />
           <Route path="*" element={<Navigate to="/admin" replace />} />
         </Routes>

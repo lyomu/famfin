@@ -40,7 +40,8 @@
   "type": "module",
   "pnpm": {
     "overrides": {
-      "effect": ">=3.22.1 <4"
+      "effect": ">=3.22.1 <4",
+      "minimatch@^11.0.0": "11.0.10"
     }
   }
 }

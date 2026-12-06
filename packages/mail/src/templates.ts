@@ -1,4 +1,6 @@
 export type TemplateName =
+  | 'support_reply'
+  | 'product_announcement'
   | 'otp_code'
   | 'member_invited'
   | 'welcome'
@@ -64,6 +66,16 @@ export function renderNotification(
   v: Record<string, string>,
 ): RenderedEmail {
   switch (name) {
+    case 'support_reply':
+      return {
+        subject: 'Your FamFin support conversation has an update',
+        text: `There is an update to a private support conversation. Sign in to read and reply:\n${v.url}\n`,
+      };
+    case 'product_announcement':
+      return {
+        subject: v.title ?? '',
+        text: `${v.body}\n\nUnsubscribe from product updates: ${v.unsubscribeUrl}\nSecurity and billing messages remain enabled.\n`,
+      };
     case 'welcome':
       return {
         subject: 'Welcome to FamFin',

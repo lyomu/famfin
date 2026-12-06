@@ -73,9 +73,29 @@ jobs:
           node --input-type=module -e "import pg from 'pg'; const u=new URL(process.env.DATABASE_URL); u.pathname='/postgres'; const c=new pg.Client({connectionString:u.href}); await c.connect(); await c.query('CREATE DATABASE famfin_admin_int_ci'); await c.end();"
           pnpm db:deploy
           pnpm --filter @famfin/api test:admin
+      # API publication fixtures must never be visible to the campaign worker suite.
+      - name: Campaign worker isolation (real PostgreSQL)
+        env:
+          DATABASE_URL: postgresql://famfin:ci_only@127.0.0.1:5432/famfin_admin_int_ci_worker
+          REDIS_KEY_PREFIX: 'famfin:ci:campaigns:'
+        run: |
+          node --input-type=module -e "import pg from 'pg'; const u=new URL(process.env.DATABASE_URL); u.pathname='/postgres'; const c=new pg.Client({connectionString:u.href}); await c.connect(); await c.query('CREATE DATABASE famfin_admin_int_ci_worker'); await c.end();"
+          pnpm db:deploy
+          pnpm --filter @famfin/worker test:campaigns
       - name: Install Playwright browser
         run: pnpm exec playwright install --with-deps chromium
       - name: Browser E2E (local fake billing only)
         run: pnpm e2e
+      # Only the guarded operator config may provision a synthetic founder. Use a fresh DB,
+      # separate from API/worker fixtures, and let Playwright own the fake-provider runtime.
+      - name: Founder browser isolation (real API, worker and Mailpit)
+        env:
+          DATABASE_URL: postgresql://famfin:ci_only@127.0.0.1:5432/famfin_admin_int_ci_browser
+          APP_BASE_URL: http://localhost:5174
+          API_BASE_URL: http://localhost:3003
+        run: |
+          node --input-type=module -e "import pg from 'pg'; const u=new URL(process.env.DATABASE_URL); u.pathname='/postgres'; const c=new pg.Client({connectionString:u.href}); await c.connect(); await c.query('CREATE DATABASE famfin_admin_int_ci_browser'); await c.end();"
+          pnpm db:deploy
+          pnpm exec playwright test --config playwright.phase3.config.ts e2e/operator/11-founder-real.spec.ts
       - name: Dependency audit (high+)
         run: pnpm audit --audit-level high

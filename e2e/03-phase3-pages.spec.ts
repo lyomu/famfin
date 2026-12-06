@@ -22,7 +22,7 @@ test.describe('Phase 3 pages', () => {
       ['Household', 'Household'],
       ['Reports', 'Financial reports'],
     ] as const) {
-      await page.getByRole('link', { name }).click();
+      await page.getByRole('link', { name, exact: true }).click();
       await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
       await expect(page.getByRole('heading', { level: 1 })).toContainText(h1);
     }

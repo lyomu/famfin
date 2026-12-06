@@ -189,7 +189,7 @@ export function SettingsPage({
                 [
                   'productUpdates',
                   'Product updates',
-                  'Opt in to product news. No product updates are sent yet.',
+                  'Receive optional FamFin product announcements by email.',
                 ],
               ] as const
             ).map(([key, label, description]) => (
