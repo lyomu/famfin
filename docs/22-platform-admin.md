@@ -98,6 +98,16 @@ At the 2026-12-05 post-test handoff, Docker Desktop reported “unable to start�
 
 ## Operational follow-up — 2026-12-06 owner review
 
+### Hosted CI completed
+
+The completed founder-admin implementation was committed and pushed as `b088211eb58d11290eabd4920cd0927a69bd664d` on `phase-6-hardening-deployment`. [Hosted CI run 47616008627](https://github.com/lyomu/famfin/actions/runs/47616008627) completed successfully for that exact commit. Full-history gitleaks found no leaks; frozen-lockfile install, formatting, lint, build, workspace/E2E typechecks, 43 unit tests, empty-database migration and migration drift all passed. Real-service API integration passed **132/132**, worker integration **36/36**, isolated founder/communications API **21/21** and isolated campaign worker **9/9**. Chromium customer E2E passed **18/18**, followed by the separate isolated real-server founder browser test **1/1** in the same hosted run. The dependency audit reported no known vulnerabilities.
+
+This closes the previously unverified hosted CI/secret-scan and missing operator-coverage items for the implementation commit. It supplies a successful hosted run across all 19 browser scenarios, without changing the historical description of the earlier multi-run local evidence. No failures required fixes or reruns. Exact commands/results are in the tracker's hosted-CI entry. This documentation-only evidence update uses a separate `[skip ci]` commit to avoid repeating the full matrix for prose alone; application code and CI configuration remain exactly as tested.
+
+Status: **HOSTED CI PASSED — AWAITING OWNER PHASE/RELEASE REVIEW**. No PR, merge, deployment, live payment, production broadcast or real-founder provisioning occurred. Full WCAG/screen-reader review, production sender/domain/monitoring, Kenya legal/privacy review, staging/provider verification, load/abuse/queue resilience and backup/restore/rollback readiness remain separate release requirements. The ordinary local runtime/founder-state checks below remain the last observed evidence; this Git push did not change ordinary data or refresh local services. Next: owner phase review and explicit selection/authorization of further release work. `hello@lyomu.com` setup remains deferred.
+
+### Earlier local follow-up evidence
+
 The owner subsequently authorized committing and pushing the completed founder-admin changes to `phase-6-hardening-deployment` for hosted CI and secret scanning. Hosted results are pending that push; the historical approval requests below are superseded only for commit/push/CI. This does not authorize a PR, merge, deployment, live payment, production broadcast or real-founder setup.
 
 Branch/HEAD and all existing phase 2/3 uncommitted work were inspected and preserved. Docker was available (29.5.2), but the existing FamFin containers were stopped and the preview was unreachable. `docker compose -f infra/docker-compose.yml start --wait` restored the existing PostgreSQL, Redis and Mailpit containers without recreating them or changing volumes. No shared Docker/WSL restart, database reset, pruning or unrelated application stop occurred.
