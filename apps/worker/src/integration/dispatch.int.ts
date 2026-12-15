@@ -247,15 +247,12 @@ describe('real SMTP delivery to Mailpit', () => {
     const provider = new SmtpLocalProvider(env.SMTP_HOST, env.SMTP_PORT);
     const { eventId, email, code } = await makeOtpEvent({ code: '135790' });
     assert.equal(await dispatchOutboxEvent(deps(provider), eventId), 'sent');
-    const res = await fetch(
-      `http://127.0.0.1:8025/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`,
-    );
+    const mailpit = `http://127.0.0.1:${process.env.MAILPIT_UI_PORT ?? '8025'}`;
+    const res = await fetch(`${mailpit}/api/v1/search?query=${encodeURIComponent(`to:${email}`)}`);
     assert.equal(res.status, 200);
     const body: any = await res.json();
     assert.equal(body.messages.length, 1);
-    const msg: any = await (
-      await fetch(`http://127.0.0.1:8025/api/v1/message/${body.messages[0].ID}`)
-    ).json();
+    const msg: any = await (await fetch(`${mailpit}/api/v1/message/${body.messages[0].ID}`)).json();
     assert.match(msg.Text, new RegExp(code));
     assert.equal(msg.From.Address, 'notifications@famfin.app');
   });

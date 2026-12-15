@@ -5,7 +5,7 @@ import type { Browser, BrowserContext, Page } from '@playwright/test';
 import pg from 'pg';
 
 export const API = `${process.env.API_BASE_URL ?? 'http://localhost:3000'}/api/v1`;
-export const MAILPIT = 'http://127.0.0.1:8025';
+export const MAILPIT = `http://127.0.0.1:${process.env.MAILPIT_UI_PORT ?? '8025'}`;
 export const PASSWORD = 'correct horse battery staple';
 export const ORIGIN = process.env.APP_BASE_URL ?? 'http://localhost:5173';
 const DATABASE_URL =

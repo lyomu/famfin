@@ -3,6 +3,9 @@ import type { Page } from '@playwright/test';
 const user = '11111111-1111-4111-8111-111111111111',
   id = '22222222-2222-4222-8222-222222222222';
 const at = '2026-12-05T08:00:00Z';
+// Relative to now so the "scheduled" state never goes stale (Nairobi is UTC+3, no DST).
+const inDays = (d: number) => new Date(Date.now() + d * 86_400_000);
+const nairobiLocal = (d: Date) => new Date(d.getTime() + 3 * 3_600_000).toISOString().slice(0, 16);
 async function common(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -157,8 +160,8 @@ test('announcement draft, preview confirmation focus, schedule and cancel; unsub
     emailEnabled: false,
     version: 1,
     status: 'draft',
-    startsAt: '2026-12-06T08:00:00Z',
-    expiresAt: '2026-12-12T08:00:00Z',
+    startsAt: inDays(2).toISOString(),
+    expiresAt: inDays(8).toISOString(),
     publishedAt: null as string | null,
     createdAt: at,
     updatedAt: at,
@@ -201,8 +204,8 @@ test('announcement draft, preview confirmation focus, schedule and cancel; unsub
   await page.getByRole('button', { name: 'New announcement' }).click();
   await page.getByLabel('Title', { exact: true }).fill('A useful update');
   await page.getByLabel('Message (plain text)').fill('An announcement for opted-in customers.');
-  await page.getByLabel('Starts at (Nairobi time)').fill('2026-12-06T11:00');
-  await page.getByLabel('Expires at (Nairobi time)').fill('2026-12-12T11:00');
+  await page.getByLabel('Starts at (Nairobi time)').fill(nairobiLocal(inDays(2)));
+  await page.getByLabel('Expires at (Nairobi time)').fill(nairobiLocal(inDays(8)));
   await page.getByRole('checkbox').check();
   await page.getByRole('button', { name: 'Save draft', exact: true }).click();
   await page.getByRole('button', { name: 'Preview saved draft' }).click();

@@ -5,7 +5,7 @@ Requirements: Node ≥ 22.12, pnpm 9 (`corepack enable` or `npm i -g pnpm@9.15.9
 ```bash
 pnpm install
 cp .env.example .env            # placeholders only; local docker credentials are throwaway
-pnpm services:up                # postgres:5433, redis:6379, mailpit smtp:1025 ui:http://localhost:8025
+pnpm services:up                # postgres:5433, redis:6379, mailpit smtp:1025 ui:http://localhost:8025 (set MAILPIT_UI_PORT if 8025 is reserved by Windows)
 pnpm build                      # builds contracts, config, worker, web, api (generates Prisma client)
 ```
 

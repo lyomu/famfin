@@ -1183,3 +1183,36 @@ html[data-theme='dark'] .transaction {
   margin: 3px 0 0;
   line-height: 1.5;
 }
+
+/* Review fixes (2026-12-15) */
+/* Links inside notices (e.g. "View plans") use the app's link colours, not the browser defaults. */
+.notice a,
+.notice a:visited {
+  color: #1d56b3;
+  font-weight: 650;
+  text-underline-offset: 2px;
+}
+html[data-theme='dark'] .notice a,
+html[data-theme='dark'] .notice a:visited {
+  color: #8cb9ff;
+}
+/* Cards stacked directly on a page (Household) need a gap, as they have in the grid layouts. */
+main.main > .card + .card {
+  margin-top: 16px;
+}
+/* The household switcher is cut off with an ellipsis rather than mid-letter on narrow screens. */
+.topright .select {
+  text-overflow: ellipsis;
+}
+/* Phone-width tables scroll sideways inside their card: show a shadow on the side with more content. */
+@media (max-width: 720px) {
+  .tablewrap {
+    background:
+      linear-gradient(to right, var(--card) 30%, transparent) 0 0 / 28px 100% no-repeat local,
+      linear-gradient(to left, var(--card) 30%, transparent) 100% 0 / 28px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, rgba(16, 45, 65, 0.22), transparent) 0 0 / 10px 100%
+        no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, rgba(16, 45, 65, 0.22), transparent) 100% 0 / 10px
+        100% no-repeat scroll;
+  }
+}

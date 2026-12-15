@@ -1,0 +1,12 @@
+**/node_modules
+**/dist
+**/.results
+.git
+.env
+.env.*
+!.env.example
+e2e
+prototype
+prompts
+docs
+*.log
