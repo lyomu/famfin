@@ -19,6 +19,28 @@ export const todayNairobi = () => {
 export function Card({ children, className = '' }: { children: ReactNode; className?: string }) {
   return <section className={`card ${className}`}>{children}</section>;
 }
+export function PageHeader({
+  label = 'Workspace',
+  title,
+  description,
+  children,
+}: {
+  label?: string;
+  title: ReactNode;
+  description?: ReactNode;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="pageheader">
+      <div>
+        <div className="eyebrow">{label}</div>
+        <h1>{title}</h1>
+        {description && <p className="pagedesc">{description}</p>}
+      </div>
+      {children && <div className="toolbarleft">{children}</div>}
+    </div>
+  );
+}
 export function Pill({ children, tone = '' }: { children: ReactNode; tone?: string }) {
   return <span className={`pill ${tone}`}>{children}</span>;
 }

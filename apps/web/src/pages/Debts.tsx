@@ -14,6 +14,7 @@ import {
 import type { Debt, Repayment } from '../api/debts';
 import { errorText, fieldErrorsOf } from '../api/client';
 import {
+  PageHeader,
   Card,
   ConfirmDialog,
   EmptyState,
@@ -52,28 +53,24 @@ export function DebtsPage({ hid, role, notify }: Props) {
   }
   return (
     <>
-      <div className="toolbar">
-        <div>
-          <div className="eyebrow">Workspace</div>
-          <h1>Loans & debts</h1>
-          <p className="sub">Track outstanding balances and recorded repayments.</p>
-        </div>
-        <div className="toolbarleft">
-          <label>
-            <input
-              type="checkbox"
-              checked={archived}
-              onChange={(e) => setArchived(e.target.checked)}
-            />{' '}
-            Show archived
-          </label>
-          {canManage(role) && (
-            <button className="btn" onClick={() => setEdit(null)}>
-              Add loan
-            </button>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        title="Loans & debts"
+        description="Track outstanding balances and recorded repayments."
+      >
+        <label>
+          <input
+            type="checkbox"
+            checked={archived}
+            onChange={(e) => setArchived(e.target.checked)}
+          />{' '}
+          Show archived
+        </label>
+        {canManage(role) && (
+          <button className="btn" onClick={() => setEdit(null)}>
+            Add loan
+          </button>
+        )}
+      </PageHeader>
       <Card>
         <div className="cardhead">
           <h2>Outstanding obligations</h2>

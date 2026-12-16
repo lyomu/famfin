@@ -11,7 +11,7 @@ import {
 } from '../api/billing';
 import type { BillingStatus, Payment, Plan } from '../api/billing';
 import { errorText } from '../api/client';
-import { Card, ErrorState, FormField, Modal, Skeleton, kes } from '../components/ui';
+import { PageHeader, Card, ErrorState, FormField, Modal, Skeleton, kes } from '../components/ui';
 
 export function BillingPage({ hid, status }: { hid: string; status: BillingStatus }) {
   const qc = useQueryClient();
@@ -130,12 +130,7 @@ export function BillingPage({ hid, status }: { hid: string; status: BillingStatu
   };
   return (
     <div className="page active">
-      <div className="pagehead">
-        <div>
-          <h1>Billing</h1>
-          <p className="sub">Manage your FamFin household subscription.</p>
-        </div>
-      </div>
+      <PageHeader title="Billing" description="Manage your FamFin household subscription." />
       {status.providerMode !== 'none' && (
         <p className="notice" role="status">
           {status.providerMode === 'fake'
@@ -191,41 +186,43 @@ export function BillingPage({ hid, status }: { hid: string; status: BillingStatu
                 days
               </label>
             ))}
-            <FormField
-              label="Billing mobile number"
-              error={
-                phone && !/^(?:0[17]\d{8}|\+?254[17]\d{8})$/.test(phone.replace(/[\s-]/g, ''))
-                  ? 'Enter a Kenyan mobile number.'
-                  : undefined
-              }
-            >
-              {(id, errorId) => (
-                <input
-                  id={id}
-                  aria-describedby={errorId}
-                  className="input"
-                  inputMode="tel"
-                  autoComplete="tel"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder="0712345678"
-                />
-              )}
-            </FormField>
-            <button
-              className="btn"
-              disabled={
-                busy ||
-                status.providerMode === 'none' ||
-                !plans.data ||
-                !phone ||
-                !!status.pendingPaymentId ||
-                !/^(?:0[17]\d{8}|\+?254[17]\d{8})$/.test(phone.replace(/[\s-]/g, ''))
-              }
-              onClick={() => void start('subscribe')}
-            >
-              Request M-Pesa prompt
-            </button>
+            <div className="billing-form">
+              <FormField
+                label="Billing mobile number"
+                error={
+                  phone && !/^(?:0[17]\d{8}|\+?254[17]\d{8})$/.test(phone.replace(/[\s-]/g, ''))
+                    ? 'Enter a Kenyan mobile number.'
+                    : undefined
+                }
+              >
+                {(id, errorId) => (
+                  <input
+                    id={id}
+                    aria-describedby={errorId}
+                    className="input"
+                    inputMode="tel"
+                    autoComplete="tel"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    placeholder="0712345678"
+                  />
+                )}
+              </FormField>
+              <button
+                className="btn"
+                disabled={
+                  busy ||
+                  status.providerMode === 'none' ||
+                  !plans.data ||
+                  !phone ||
+                  !!status.pendingPaymentId ||
+                  !/^(?:0[17]\d{8}|\+?254[17]\d{8})$/.test(phone.replace(/[\s-]/g, ''))
+                }
+                onClick={() => void start('subscribe')}
+              >
+                Request M-Pesa prompt
+              </button>
+            </div>
             <p className="sub">
               Approve each STK prompt on your phone. Access starts only after FamFin verifies the
               payment.

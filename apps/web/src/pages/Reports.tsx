@@ -2,7 +2,15 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { csvExport, jsonExport, summary, summaryRange } from '../api/reports';
 import { errorText } from '../api/client';
-import { Card, EmptyState, ErrorState, kes, ProgressBar, Skeleton } from '../components/ui';
+import {
+  PageHeader,
+  Card,
+  EmptyState,
+  ErrorState,
+  kes,
+  ProgressBar,
+  Skeleton,
+} from '../components/ui';
 import { canManage } from './finance-shared';
 type Props = {
   hid: string;
@@ -57,36 +65,29 @@ export function ReportsPage({ hid, role, notify, expired = false, restrictedTitl
   }
   return (
     <>
-      <div className="toolbar">
-        <div>
-          <div className="eyebrow">Workspace</div>
-          <h1>{expired ? (restrictedTitle ?? 'Trial ended') : 'Financial reports'}</h1>
-          <p className="sub">
-            Income and spending come from transactions; savings and obligations are shown
-            separately.
-          </p>
-        </div>
-        <div className="toolbarleft">
-          {canManage(role) && !expired && (
-            <button
-              className="btn secondary"
-              disabled={downloading}
-              onClick={() => void exportFile('csv')}
-            >
-              {downloading ? 'Preparing…' : 'Export transactions CSV'}
-            </button>
-          )}
-          {role === 'owner' && (
-            <button
-              className="btn secondary"
-              disabled={downloading}
-              onClick={() => void exportFile('json')}
-            >
-              {downloading ? 'Preparing…' : 'Download full export (JSON)'}
-            </button>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        title={expired ? (restrictedTitle ?? 'Trial ended') : 'Financial reports'}
+        description="Income and spending come from transactions; savings and obligations are shown separately."
+      >
+        {canManage(role) && !expired && (
+          <button
+            className="btn secondary"
+            disabled={downloading}
+            onClick={() => void exportFile('csv')}
+          >
+            {downloading ? 'Preparing…' : 'Export transactions CSV'}
+          </button>
+        )}
+        {role === 'owner' && (
+          <button
+            className="btn secondary"
+            disabled={downloading}
+            onClick={() => void exportFile('json')}
+          >
+            {downloading ? 'Preparing…' : 'Download full export (JSON)'}
+          </button>
+        )}
+      </PageHeader>
       {expired ? (
         <Card>
           <p>

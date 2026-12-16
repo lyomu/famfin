@@ -11,7 +11,7 @@ import {
   submitDataRequest,
 } from '../api/settings';
 import type { Preferences } from '../api/settings';
-import { ErrorState, Skeleton } from '../components/ui';
+import { ErrorState, PageHeader, Skeleton } from '../components/ui';
 
 export function SettingsPage({
   hid,
@@ -118,11 +118,19 @@ export function SettingsPage({
     }, 'Your erasure request has been recorded for review.');
   }
   const pendingErasure = requests.data?.some((r) => r.type === 'erasure' && r.status === 'pending');
+  const initials = user.fullName
+    .split(/\s+/)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase();
   return (
-    <div>
-      <div className="toolbar">
-        <h1>Settings</h1>
-      </div>
+    <div className="settings-page">
+      <PageHeader
+        label="Preferences"
+        title="Settings"
+        description="Manage your profile, household, notifications and data."
+      />
       {message && (
         <p role="status" aria-live="polite" className="notice">
           {message}
@@ -133,166 +141,218 @@ export function SettingsPage({
           {error}
         </p>
       )}
-      <section className="card" aria-labelledby="profile-title">
-        <h2 id="profile-title">Profile</h2>
-        <form onSubmit={saveProfile}>
-          <div className="formgrid">
-            <div className="field">
-              <label htmlFor="settings-name">Full name</label>
-              <input
-                id="settings-name"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                aria-invalid={!!fields.fullName}
-                aria-describedby={fields.fullName ? 'settings-name-error' : undefined}
-                maxLength={100}
-                required
-              />
-              {fields.fullName && (
-                <span id="settings-name-error" role="alert" className="negative">
-                  {fields.fullName}
-                </span>
-              )}
+      <section className="settings-section" aria-labelledby="profile-title">
+        <div className="settings-intro">
+          <h2 id="profile-title">Profile</h2>
+          <p>How your name appears to other members of your household.</p>
+        </div>
+        <form className="card settings-card" onSubmit={saveProfile}>
+          <div className="settings-body">
+            <div className="settings-person">
+              <span className="settings-avatar" aria-hidden="true">
+                {initials}
+              </span>
+              <div>
+                <strong>{user.fullName}</strong>
+                <span>{user.email}</span>
+              </div>
             </div>
-            <div className="field">
-              <label htmlFor="settings-email">Email</label>
-              <input id="settings-email" value={user.email} readOnly />
+            <div className="formgrid">
+              <div className="field">
+                <label htmlFor="settings-name">Full name</label>
+                <input
+                  id="settings-name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  aria-invalid={!!fields.fullName}
+                  aria-describedby={fields.fullName ? 'settings-name-error' : undefined}
+                  maxLength={100}
+                  required
+                />
+                {fields.fullName && (
+                  <span id="settings-name-error" role="alert" className="negative">
+                    {fields.fullName}
+                  </span>
+                )}
+              </div>
+              <div className="field">
+                <label htmlFor="settings-email">Email</label>
+                <input id="settings-email" value={user.email} readOnly />
+              </div>
             </div>
           </div>
-          <p>
+          <div className="settings-footer">
             <button className="btn" disabled={busy}>
               Save profile
             </button>
-          </p>
+          </div>
         </form>
       </section>
-      <section className="card" aria-labelledby="notifications-title">
-        <h2 id="notifications-title">Notifications</h2>
-        {pref.isPending ? (
-          <Skeleton />
-        ) : pref.isError ? (
-          <ErrorState error={pref.error} retry={() => void pref.refetch()} />
-        ) : (
-          <>
-            {(
-              [
-                [
-                  'billReminders',
-                  'Bill reminders',
-                  'Email for unpaid bills three days before and on the due date.',
-                ],
-                [
-                  'budgetAlerts',
-                  'Budget alerts',
-                  'Email when monthly category spending reaches 80% or 100%.',
-                ],
-                [
-                  'productUpdates',
-                  'Product updates',
-                  'Receive optional FamFin product announcements by email.',
-                ],
-              ] as const
-            ).map(([key, label, description]) => (
-              <div className="settingsrow" key={key}>
-                <div>
-                  <strong>{label}</strong>
-                  <div className="sub">{description}</div>
-                </div>
-                <label>
-                  <span className="sr-only">{label}</span>
-                  <input
-                    type="checkbox"
-                    checked={pref.data[key]}
-                    disabled={busy}
-                    onChange={(e) => toggle(key)(e.target.checked)}
-                  />
-                </label>
-              </div>
-            ))}
-            <div className="settingsrow">
-              <div>
-                <strong>Billing and security emails</strong>
-                <div className="sub">Required notices are always on.</div>
-              </div>
-              <span className="pill">Always on</span>
-            </div>
-          </>
-        )}
-      </section>
       {hid && (
-        <section className="card" aria-labelledby="household-settings-title">
-          <h2 id="household-settings-title">Household</h2>
+        <section className="settings-section" aria-labelledby="household-settings-title">
+          <div className="settings-intro">
+            <h2 id="household-settings-title">Household</h2>
+            <p>The name everyone in this household sees.</p>
+          </div>
           {!canRename || (role !== 'owner' && role !== 'administrator') ? (
-            <div className="settingsrow">
-              <div>
-                <strong>Household name</strong>
-                <div className="sub">
-                  Household changes are available to owners and administrators while edits are
-                  allowed.
+            <div className="card settings-card">
+              <div className="settings-item">
+                <div>
+                  <strong>{householdName}</strong>
+                  <p>
+                    Household changes are available to owners and administrators while edits are
+                    allowed.
+                  </p>
                 </div>
               </div>
-              <span>{householdName}</span>
             </div>
           ) : home.isPending ? (
             <Skeleton />
           ) : home.isError ? (
             <ErrorState error={home.error} retry={() => void home.refetch()} />
           ) : (
-            <form onSubmit={saveHousehold}>
-              <div className="field">
-                <label htmlFor="settings-household">Household name</label>
-                <input
-                  id="settings-household"
-                  value={houseName}
-                  onChange={(e) => setHouseName(e.target.value)}
-                  maxLength={100}
-                  required
-                  aria-invalid={!!fields.name}
-                  aria-describedby={fields.name ? 'settings-household-error' : undefined}
-                />
-                {fields.name && (
-                  <span id="settings-household-error" role="alert" className="negative">
-                    {fields.name}
-                  </span>
-                )}
+            <form className="card settings-card" onSubmit={saveHousehold}>
+              <div className="settings-body">
+                <div className="field">
+                  <label htmlFor="settings-household">Household name</label>
+                  <input
+                    id="settings-household"
+                    value={houseName}
+                    onChange={(e) => setHouseName(e.target.value)}
+                    maxLength={100}
+                    required
+                    aria-invalid={!!fields.name}
+                    aria-describedby={fields.name ? 'settings-household-error' : undefined}
+                  />
+                  {fields.name && (
+                    <span id="settings-household-error" role="alert" className="negative">
+                      {fields.name}
+                    </span>
+                  )}
+                </div>
               </div>
-              <p>
+              <div className="settings-footer">
                 <button className="btn" disabled={busy}>
                   Save household
                 </button>
-              </p>
+              </div>
             </form>
           )}
         </section>
       )}
-      <section className="card" aria-labelledby="privacy-title">
-        <h2 id="privacy-title">Your data</h2>
-        <p>Download your profile and household membership details.</p>
-        <p>
-          <button className="btn secondary" disabled={busy} onClick={() => void exportOwnData()}>
-            Download my data
-          </button>
-        </p>
-        {role === 'owner' && (
-          <p className="sub">Full household financial export is available in Reports.</p>
-        )}
-        <p className="sub" style={{ marginTop: '16px' }}>
-          Request erasure of your personal account data. This is recorded for review, not performed
-          automatically — someone will follow up before anything is deleted.
-        </p>
-        {pendingErasure ? (
-          <p className="sub">Your erasure request is pending review.</p>
-        ) : (
-          <button className="btn secondary" disabled={busy} onClick={() => void requestErasure()}>
-            Request account erasure
-          </button>
-        )}
+      <section className="settings-section" aria-labelledby="notifications-title">
+        <div className="settings-intro">
+          <h2 id="notifications-title">Notifications</h2>
+          <p>Choose which emails FamFin sends you.</p>
+        </div>
+        <div className="card settings-card">
+          {pref.isPending ? (
+            <div className="settings-body">
+              <Skeleton />
+            </div>
+          ) : pref.isError ? (
+            <div className="settings-body">
+              <ErrorState error={pref.error} retry={() => void pref.refetch()} />
+            </div>
+          ) : (
+            <>
+              {(
+                [
+                  [
+                    'billReminders',
+                    'Bill reminders',
+                    'Email for unpaid bills three days before and on the due date.',
+                  ],
+                  [
+                    'budgetAlerts',
+                    'Budget alerts',
+                    'Email when monthly category spending reaches 80% or 100%.',
+                  ],
+                  [
+                    'productUpdates',
+                    'Product updates',
+                    'Receive optional FamFin product announcements by email.',
+                  ],
+                ] as const
+              ).map(([key, label, description]) => (
+                <div className="settings-item" key={key}>
+                  <div>
+                    <strong>{label}</strong>
+                    <p>{description}</p>
+                  </div>
+                  <label className="switch">
+                    <span className="sr-only">{label}</span>
+                    <input
+                      type="checkbox"
+                      checked={pref.data[key]}
+                      disabled={busy}
+                      onChange={(e) => toggle(key)(e.target.checked)}
+                    />
+                  </label>
+                </div>
+              ))}
+              <div className="settings-item">
+                <div>
+                  <strong>Billing and security emails</strong>
+                  <p>Required notices are always on.</p>
+                </div>
+                <span className="pill">Always on</span>
+              </div>
+            </>
+          )}
+        </div>
       </section>
-      <section className="card">
-        <h2>Session</h2>
-        <button className="btn secondary" onClick={signout}>
-          Sign out of this device
-        </button>
+      <section className="settings-section" aria-labelledby="privacy-title">
+        <div className="settings-intro">
+          <h2 id="privacy-title">Privacy &amp; data</h2>
+          <p>Take a copy of your data, or ask for it to be erased.</p>
+        </div>
+        <div className="card settings-card">
+          <div className="settings-item stack">
+            <div>
+              <strong>Export your data</strong>
+              <p>
+                Your profile and household membership details.
+                {role === 'owner' && ' Full household financial export is available in Reports.'}
+              </p>
+            </div>
+            <button className="btn secondary" disabled={busy} onClick={() => void exportOwnData()}>
+              Download my data
+            </button>
+          </div>
+          <div className="settings-item stack">
+            <div>
+              <strong>Erase your account data</strong>
+              <p>
+                This is recorded for review, not performed automatically. Someone will follow up
+                before anything is deleted.
+              </p>
+              {pendingErasure && <p>Your erasure request is pending review.</p>}
+            </div>
+            {!pendingErasure && (
+              <button className="btn danger" disabled={busy} onClick={() => void requestErasure()}>
+                Request account erasure
+              </button>
+            )}
+          </div>
+        </div>
+      </section>
+      <section className="settings-section" aria-labelledby="session-title">
+        <div className="settings-intro">
+          <h2 id="session-title">Session</h2>
+          <p>Your sign-in on this browser.</p>
+        </div>
+        <div className="card settings-card">
+          <div className="settings-item stack">
+            <div>
+              <strong>This device</strong>
+              <p>You will need your password to sign in again.</p>
+            </div>
+            <button className="btn secondary" onClick={signout}>
+              Sign out of this device
+            </button>
+          </div>
+        </div>
       </section>
     </div>
   );

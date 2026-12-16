@@ -14,6 +14,7 @@ import {
 } from './api/transactions';
 import type { Transaction, TransactionBody } from './api/transactions';
 import {
+  PageHeader,
   Card,
   ConfirmDialog,
   EmptyState,
@@ -89,17 +90,13 @@ export function TransactionsPage({ hid, role, notify }: Props) {
   }
   return (
     <>
-      <div className="toolbar">
-        <div>
-          <div className="eyebrow">Workspace</div>
-          <h1>Transactions</h1>
-        </div>
+      <PageHeader title="Transactions">
         {canCreate(role) && (
           <button className="btn" onClick={() => setEditing(null)}>
             Add transaction
           </button>
         )}
-      </div>
+      </PageHeader>
       <Card>
         <div className="toolbarleft filters">
           <input
@@ -457,34 +454,28 @@ export function BudgetsPage({ hid, role, notify }: Props) {
   }
   return (
     <>
-      <div className="toolbar">
-        <div>
-          <div className="eyebrow">Workspace</div>
-          <h1>Budgets</h1>
-        </div>
-        <div className="toolbarleft">
-          <label>
-            Month{' '}
-            <input
-              type="month"
-              value={month.slice(0, 7)}
-              onChange={(e) => {
-                if (e.target.value) setMonth(`${e.target.value}-01`);
-              }}
-            />
-          </label>
-          {canManage(role) && (
-            <>
-              <button className="btn secondary" onClick={() => setManageCats(true)}>
-                Manage categories
-              </button>
-              <button className="btn" onClick={() => setEditing(null)}>
-                Add budget
-              </button>
-            </>
-          )}
-        </div>
-      </div>
+      <PageHeader title="Budgets">
+        <label>
+          Month{' '}
+          <input
+            type="month"
+            value={month.slice(0, 7)}
+            onChange={(e) => {
+              if (e.target.value) setMonth(`${e.target.value}-01`);
+            }}
+          />
+        </label>
+        {canManage(role) && (
+          <>
+            <button className="btn secondary" onClick={() => setManageCats(true)}>
+              Manage categories
+            </button>
+            <button className="btn" onClick={() => setEditing(null)}>
+              Add budget
+            </button>
+          </>
+        )}
+      </PageHeader>
       <Card>
         <h2>Monthly allocations</h2>
         {list.isPending ? (
@@ -493,7 +484,7 @@ export function BudgetsPage({ hid, role, notify }: Props) {
           <ErrorState error={list.error} retry={() => void list.refetch()} />
         ) : (
           <>
-            <div className="grid stats">
+            <div className="grid stats stats-3">
               {(
                 [
                   ['Allocated', list.data.totals.allocated],

@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Notice, Page } from '@famfin/contracts';
 import { request, errorText } from '../api/client';
-import { Card, EmptyState, ErrorState, Skeleton } from '../components/ui';
+import { PageHeader, Card, EmptyState, ErrorState, Skeleton } from '../components/ui';
 import { Pagination } from './Support';
 
 export function UpdateBanner() {
@@ -48,11 +48,16 @@ export function UpdatesPage() {
   }
   return (
     <div className="communications">
-      <h1>Product updates</h1>
-      <p className="sub">
-        Notices from FamFin. Dismissal applies to your account only.{' '}
-        <Link to="/settings">Manage email preferences</Link>
-      </p>
+      <PageHeader
+        label="Preferences"
+        title="Product updates"
+        description={
+          <>
+            Notices from FamFin. Dismissal applies to your account only.{' '}
+            <Link to="/settings">Manage email preferences</Link>
+          </>
+        }
+      />
       {error && <p role="alert">{error}</p>}
       {notices.isPending ? (
         <Skeleton />

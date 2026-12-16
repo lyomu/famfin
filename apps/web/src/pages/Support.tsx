@@ -7,7 +7,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Page, TicketSummary, TicketThread } from '@famfin/contracts';
 import { request, errorText } from '../api/client';
 import { adminRequest } from '../admin/client';
-import { Card, EmptyState, ErrorState, FormField, Skeleton } from '../components/ui';
+import { PageHeader, Card, EmptyState, ErrorState, FormField, Skeleton } from '../components/ui';
 import '../styles/communications.css';
 
 const statusLabel = (s: string) =>
@@ -132,14 +132,29 @@ export function SupportPage({ founder = false }: { founder?: boolean }) {
   }
   return (
     <div className="communications">
-      <div className="toolbar">
-        <div>
-          <h1>Support</h1>
-          <p className="sub">
-            Private conversations between you and {founder ? 'each customer' : 'the FamFin founder'}
-            . Please leave out passwords, verification codes and sensitive financial details.
-          </p>
-        </div>
+      <PageHeader
+        label={founder ? 'Platform workspace' : 'Preferences'}
+        title="Support"
+        description={`Private conversations between you and ${founder ? 'each customer' : 'the FamFin founder'}. Please leave out passwords, verification codes and sensitive financial details.`}
+      >
+        {!ticket && !creating && (
+          <select
+            className="select"
+            aria-label="Ticket status"
+            value={filter}
+            onChange={(e) => {
+              setFilter(e.target.value);
+              setPage(1);
+            }}
+          >
+            <option value="">All statuses</option>
+            {['open', 'awaiting_customer', 'resolved'].map((s) => (
+              <option key={s} value={s}>
+                {statusLabel(s)}
+              </option>
+            ))}
+          </select>
+        )}
         {!founder && !ticket && !creating && (
           <button
             className="btn"
@@ -152,7 +167,7 @@ export function SupportPage({ founder = false }: { founder?: boolean }) {
             New ticket
           </button>
         )}
-      </div>
+      </PageHeader>
       {error && (
         <p role="alert" className="notice">
           {error}
@@ -287,25 +302,6 @@ export function SupportPage({ founder = false }: { founder?: boolean }) {
         </Card>
       ) : (
         <Card>
-          <FormField label="Ticket status">
-            {(id) => (
-              <select
-                id={id}
-                value={filter}
-                onChange={(e) => {
-                  setFilter(e.target.value);
-                  setPage(1);
-                }}
-              >
-                <option value="">All statuses</option>
-                {['open', 'awaiting_customer', 'resolved'].map((s) => (
-                  <option key={s} value={s}>
-                    {statusLabel(s)}
-                  </option>
-                ))}
-              </select>
-            )}
-          </FormField>
           {list.isPending ? (
             <Skeleton />
           ) : list.isError ? (
@@ -314,7 +310,7 @@ export function SupportPage({ founder = false }: { founder?: boolean }) {
             <>
               {list.data.items.length ? (
                 <div className="tablewrap">
-                  <table>
+                  <table className="table">
                     <thead>
                       <tr>
                         <th>Subject</th>

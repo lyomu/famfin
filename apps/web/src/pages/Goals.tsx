@@ -13,6 +13,7 @@ import {
 import type { Goal, Contribution } from '../api/goals';
 import { errorText, fieldErrorsOf } from '../api/client';
 import {
+  PageHeader,
   Card,
   ConfirmDialog,
   EmptyState,
@@ -52,28 +53,24 @@ export function GoalsPage({ hid, role, notify }: Props) {
   }
   return (
     <>
-      <div className="toolbar">
-        <div>
-          <div className="eyebrow">Workspace</div>
-          <h1>Savings goals</h1>
-          <p className="sub">Track money set aside without adding an expense.</p>
-        </div>
-        <div className="toolbarleft">
-          <label>
-            <input
-              type="checkbox"
-              checked={archived}
-              onChange={(e) => setArchived(e.target.checked)}
-            />{' '}
-            Show archived
-          </label>
-          {canManage(role) && (
-            <button className="btn" onClick={() => setEdit(null)}>
-              Create goal
-            </button>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        title="Savings goals"
+        description="Track money set aside without adding an expense."
+      >
+        <label>
+          <input
+            type="checkbox"
+            checked={archived}
+            onChange={(e) => setArchived(e.target.checked)}
+          />{' '}
+          Show archived
+        </label>
+        {canManage(role) && (
+          <button className="btn" onClick={() => setEdit(null)}>
+            Create goal
+          </button>
+        )}
+      </PageHeader>
       {list.isPending ? (
         <Skeleton />
       ) : list.isError ? (

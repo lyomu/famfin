@@ -20,6 +20,7 @@ import {
 import type { Member, Invitation } from '../api/households';
 import { errorText, fieldErrorsOf } from '../api/client';
 import {
+  PageHeader,
   Card,
   ConfirmDialog,
   EmptyState,
@@ -116,23 +117,18 @@ export function HouseholdPage({ hid, role, notify, userId, userEmail, refreshUse
   }
   return (
     <>
-      <div className="toolbar">
-        <div>
-          <div className="eyebrow">Workspace</div>
-          <h1>Household</h1>
-          <p className="sub">Members and shared financial responsibilities.</p>
-        </div>
+      <PageHeader title="Household" description="Members and shared financial responsibilities.">
         {canManage(role) && (
-          <div className="toolbarleft">
+          <>
             <button className="btn secondary" onClick={() => setRenaming(true)}>
               Rename household
             </button>
             <button className="btn" onClick={() => setInviting(true)}>
               Invite member
             </button>
-          </div>
+          </>
         )}
-      </div>
+      </PageHeader>
       {transfer.data && transfer.data.toUserId === userId && (
         <Card>
           <h2>Ownership transfer offered to you</h2>

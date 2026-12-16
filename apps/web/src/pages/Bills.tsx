@@ -14,6 +14,7 @@ import type { Bill, Payment } from '../api/bills';
 import { categories } from '../api/categories';
 import { errorText, fieldErrorsOf } from '../api/client';
 import {
+  PageHeader,
   Card,
   ConfirmDialog,
   EmptyState,
@@ -81,41 +82,35 @@ export function BillsPage({ hid, role, notify }: Props) {
   }
   return (
     <>
-      <div className="toolbar">
-        <div>
-          <div className="eyebrow">Workspace</div>
-          <h1>Bills & reminders</h1>
-          <p className="sub">
-            Track scheduled bills. Payment actions record expenses; no money is sent.
-          </p>
-        </div>
-        <div className="toolbarleft">
-          <select
-            className="select"
-            aria-label="Bill status"
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-          >
-            <option value="">All statuses</option>
-            <option value="upcoming">Upcoming</option>
-            <option value="overdue">Overdue</option>
-            <option value="paid">Paid</option>
-          </select>
-          <label>
-            <input
-              type="checkbox"
-              checked={archived}
-              onChange={(e) => setArchived(e.target.checked)}
-            />{' '}
-            Show archived
-          </label>
-          {canManage(role) && (
-            <button className="btn" onClick={() => setEdit(null)}>
-              Add bill
-            </button>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        title="Bills & reminders"
+        description="Track scheduled bills. Payment actions record expenses; no money is sent."
+      >
+        <select
+          className="select"
+          aria-label="Bill status"
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+        >
+          <option value="">All statuses</option>
+          <option value="upcoming">Upcoming</option>
+          <option value="overdue">Overdue</option>
+          <option value="paid">Paid</option>
+        </select>
+        <label>
+          <input
+            type="checkbox"
+            checked={archived}
+            onChange={(e) => setArchived(e.target.checked)}
+          />{' '}
+          Show archived
+        </label>
+        {canManage(role) && (
+          <button className="btn" onClick={() => setEdit(null)}>
+            Add bill
+          </button>
+        )}
+      </PageHeader>
       <Card>
         <h2>Scheduled payments</h2>
         {list.isPending ? (
