@@ -71,7 +71,7 @@ export class AuthController {
   @ApiResponse({ status: 202, type: ChallengeResponse, description: 'Always 202 (no enumeration)' })
   async signup(@Body() dto: SignupDto, @Req() req: Req): Promise<ChallengeResponse> {
     const { challengeId } = await this.auth.signup(dto, this.meta(req));
-    return { challengeId, purpose: 'signup' };
+    return { challengeId, purpose: 'signup', verificationRequired: this.env.EMAIL_OTP_REQUIRED };
   }
 
   @Post('otp/verify')

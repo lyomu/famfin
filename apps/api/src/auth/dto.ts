@@ -57,6 +57,7 @@ export class SignupDto extends EmailDto {
 export class ChallengeResponse {
   @ApiProperty({ format: 'uuid' }) challengeId!: string;
   @ApiProperty({ enum: ['signup', 'login', 'password_reset'] }) purpose!: string;
+  @ApiPropertyOptional() verificationRequired?: boolean;
 }
 
 export class VerifyOtpDto {

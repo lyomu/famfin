@@ -50,6 +50,11 @@ const schema = z
     EMAIL_FROM_ADDRESS: z.string().email().default('notifications@famfin.app'),
     SMTP_HOST: z.string().default('127.0.0.1'),
     REDIS_KEY_PREFIX: z.string().default('famfin:'),
+    /** 'false' lets users sign up and log in with a password only (no emailed code). Temporary, until email delivery exists. */
+    EMAIL_OTP_REQUIRED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
     RATE_LIMIT_AUTH_PER_MINUTE: z.coerce.number().int().min(1).default(10),
     OTP_RESEND_COOLDOWN_SECONDS: z.coerce.number().int().min(0).default(60),
     OTP_MAX_SENDS_PER_HOUR: z.coerce.number().int().min(1).default(5),

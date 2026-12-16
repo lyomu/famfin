@@ -1,6 +1,7 @@
+import type { Env } from '@famfin/config';
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { CLOCK } from '../config/env.token.js';
+import { CLOCK, ENV } from '../config/env.token.js';
 import { AuditService } from '../common/audit.service.js';
 import type { Db } from '../common/audit.service.js';
 import type { Clock } from '../common/clock.js';
@@ -26,6 +27,7 @@ export class SessionService {
     @Inject(TokenService) private readonly tokens: TokenService,
     @Inject(AuditService) private readonly audit: AuditService,
     @Inject(CLOCK) private readonly clock: Clock,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   /** Most recently joined active membership (D03: explicit context; switchable afterwards). */
@@ -84,7 +86,11 @@ export class SessionService {
       if (claimed.count !== 1) return { kind: 'miss' as const };
       const old = await tx.refreshSession.findUniqueOrThrow({ where: { tokenHash } });
       const user = await tx.user.findUnique({ where: { id: old.userId } });
-      if (!user || user.status !== 'active' || !user.emailVerifiedAt) {
+      if (
+        !user ||
+        user.status !== 'active' ||
+        (this.env.EMAIL_OTP_REQUIRED && !user.emailVerifiedAt)
+      ) {
         await tx.refreshSession.updateMany({
           where: { familyId: old.familyId, revokedAt: null },
           data: { revokedAt: now, revokedReason: 'user_inactive' },

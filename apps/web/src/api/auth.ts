@@ -11,7 +11,7 @@ export async function signup(body: {
   householdName?: string;
   inviteToken?: string;
 }) {
-  return request<{ challengeId: string }>('/auth/signup', {
+  return request<{ challengeId: string; verificationRequired?: boolean }>('/auth/signup', {
     method: 'POST',
     body: JSON.stringify(body),
   });

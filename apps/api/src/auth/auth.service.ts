@@ -264,6 +264,25 @@ export class AuthService {
       throw new ApiError(401, 'invalid_credentials', 'Email or password is incorrect.');
     }
 
+    if (!this.env.EMAIL_OTP_REQUIRED) {
+      // Codes are switched off. The device is not registered, so it is challenged once they are back on.
+      await this.audit.record({
+        action: 'auth.login_success',
+        outcome: 'success',
+        actorUserId: user.id,
+        requestId: meta.requestId,
+        metadata: { method: 'password_otp_disabled' },
+      });
+      return {
+        status: 'authenticated',
+        session: await this.sessions.issue({
+          userId: user.id,
+          deviceHash: this.crypto.tokenDigest('device', deviceRaw),
+          userAgent: meta.userAgent,
+        }),
+      };
+    }
+
     if (!user.emailVerifiedAt) {
       // Correct password but unverified: no app access; send a fresh signup code (D02).
       if (await this.otp.canSend(user.email)) {

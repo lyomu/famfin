@@ -57,6 +57,7 @@ export class AuthGuard implements CanActivate {
     @Inject(TokenService) private readonly tokens: TokenService,
     @Inject(SessionService) private readonly sessions: SessionService,
     @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(ENV) private readonly env: Env,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -82,7 +83,7 @@ export class AuthGuard implements CanActivate {
     if (!user || user.status !== 'active') {
       throw new ApiError(401, 'unauthenticated', 'Session is no longer valid.');
     }
-    if (!user.emailVerifiedAt) {
+    if (this.env.EMAIL_OTP_REQUIRED && !user.emailVerifiedAt) {
       throw new ApiError(403, 'email_not_verified', 'Verify your email to continue.');
     }
     req.auth = {

@@ -63,6 +63,13 @@ function Auth({ onReady }: { onReady: () => void }) {
           fullName,
           ...(invite ? { inviteToken: invite } : { householdName }),
         });
+        if (result.verificationRequired === false) {
+          const session = await login({ email, password });
+          if (session.status === 'authenticated') {
+            onReady();
+            return;
+          }
+        }
         setChallenge(result.challengeId);
         setMode('verify');
         setResendAt(Date.now() + 60000);
