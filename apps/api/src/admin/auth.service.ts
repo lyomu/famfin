@@ -54,6 +54,7 @@ export class AdminAuthService {
       await this.audit.record({ action: 'admin.login', outcome: 'failure', requestId });
       throw new ApiError(401, 'invalid_credentials', 'Email or password is incorrect.');
     }
+    if (!this.env.ADMIN_OTP_REQUIRED) return this.start(grant.user.id, 'password', requestId);
     if (!(await this.otp.canSend(email)))
       throw new ApiError(
         429,
@@ -82,12 +83,16 @@ export class AdminAuthService {
       await this.audit.record({ action: 'admin.otp_verify', outcome: 'failure', requestId });
       throw new ApiError(422, 'otp_invalid', 'Code is invalid or expired.');
     }
+    return this.start(verified.userId, 'password+otp', requestId);
+  }
+
+  private async start(userId: string, method: string, requestId?: string) {
     const now = this.clock.now(),
       refreshToken = this.crypto.randomToken();
     const session = await this.prisma.db.$transaction(async (tx) => {
       const row = await tx.adminSession.create({
         data: {
-          userId: verified.userId,
+          userId,
           createdAt: now,
           lastSeenAt: now,
           reauthenticatedAt: now,
@@ -98,7 +103,13 @@ export class AdminAuthService {
         },
       });
       await this.audit.record(
-        { action: 'admin.login', outcome: 'success', actorUserId: verified.userId, requestId },
+        {
+          action: 'admin.login',
+          outcome: 'success',
+          actorUserId: userId,
+          requestId,
+          metadata: { method },
+        },
         tx,
       );
       return row;

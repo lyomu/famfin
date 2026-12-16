@@ -94,12 +94,20 @@ export class AdminController {
   @Post('auth/login')
   @HttpCode(202)
   @ApiOperation({
-    summary: 'Founder password check; always requires a new admin-only email challenge',
+    summary:
+      'Founder password check; returns an admin-only email challenge, or a session when ADMIN_OTP_REQUIRED is false',
   })
   @ApiAcceptedResponse({ type: AdminChallengeResponse })
-  login(@Req() req: AppRequest, @Body() dto: LoginDto) {
+  async login(
+    @Req() req: AppRequest,
+    @Body() dto: LoginDto,
+    @Res({ passthrough: true }) res: Response,
+  ) {
     this.trusted(req);
-    return this.auth.login(dto.email, dto.password, req.id);
+    const result = await this.auth.login(dto.email, dto.password, req.id);
+    if ('challengeId' in result) return result;
+    this.cookie(res, result.refreshToken, result.expiresAt);
+    return { accessToken: result.accessToken };
   }
 
   @Public()

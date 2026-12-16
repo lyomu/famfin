@@ -105,11 +105,16 @@ function Login({ ready }: { ready: () => void }) {
     setError('');
     try {
       if (!challenge) {
-        const result = await adminRequest<{ challengeId: string }>('/auth/login', {
-          email,
-          password,
-        });
+        const result = await adminRequest<{ challengeId: string } | { accessToken: string }>(
+          '/auth/login',
+          { email, password },
+        );
         setPassword('');
+        if ('accessToken' in result) {
+          setAdminToken(result.accessToken);
+          ready();
+          return;
+        }
         setChallenge(result.challengeId);
         setResendAt(Date.now() + 60000);
       } else {

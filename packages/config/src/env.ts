@@ -50,6 +50,11 @@ const schema = z
     EMAIL_FROM_ADDRESS: z.string().email().default('notifications@famfin.app'),
     SMTP_HOST: z.string().default('127.0.0.1'),
     REDIS_KEY_PREFIX: z.string().default('famfin:'),
+    /** 'false' lets the founder sign in to /admin with a password only. Temporary, until email delivery exists. */
+    ADMIN_OTP_REQUIRED: z
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((v) => v === 'true'),
     /** 'false' lets users sign up and log in with a password only (no emailed code). Temporary, until email delivery exists. */
     EMAIL_OTP_REQUIRED: z
       .enum(['true', 'false'])
