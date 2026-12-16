@@ -46,7 +46,8 @@ const schema = z
     REFRESH_TOKEN_PEPPER: secret,
     OTP_HMAC_SECRET: secret,
     /** 'none' sends nothing (events stay queued). 'smtp-local' (Mailpit) requires ENABLE_FAKE_PROVIDERS. */
-    EMAIL_PROVIDER: z.enum(['none', 'smtp-local']).default('none'),
+    EMAIL_PROVIDER: z.enum(['none', 'smtp-local', 'resend']).default('none'),
+    RESEND_API_KEY: z.string().optional(),
     EMAIL_FROM_ADDRESS: z.string().email().default('notifications@famfin.app'),
     SMTP_HOST: z.string().default('127.0.0.1'),
     REDIS_KEY_PREFIX: z.string().default('famfin:'),
@@ -113,6 +114,13 @@ const schema = z
         code: 'custom',
         path: ['EMAIL_PROVIDER'],
         message: 'smtp-local is a local fake provider and requires ENABLE_FAKE_PROVIDERS=true',
+      });
+    }
+    if (env.EMAIL_PROVIDER === 'resend' && !env.RESEND_API_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['RESEND_API_KEY'],
+        message: 'RESEND_API_KEY is required when EMAIL_PROVIDER=resend',
       });
     }
     const secrets = [env.JWT_ACCESS_SECRET, env.REFRESH_TOKEN_PEPPER, env.OTP_HMAC_SECRET];

@@ -2,7 +2,7 @@ import { Queue, Worker } from 'bullmq';
 import { Redis } from 'ioredis';
 import { loadEnv, probePostgres, probeRedis } from '@famfin/config';
 import { createPrisma } from '@famfin/db';
-import { SmtpLocalProvider } from '@famfin/mail';
+import { ResendProvider, SmtpLocalProvider } from '@famfin/mail';
 import { dispatchOutboxEvent, dueEventIds } from './dispatch.js';
 import { reconcileBilling, sweepBilling } from './billing.js';
 import { handleSystemJob, SYSTEM_QUEUE } from './system-queue.js';
@@ -26,7 +26,11 @@ const prisma = createPrisma(env.DATABASE_URL);
 // 'none' sends nothing: events stay pending and secrets stay sealed. smtp-local is a fake provider
 // and the env schema only permits it with ENABLE_FAKE_PROVIDERS=true (never in production).
 const provider =
-  env.EMAIL_PROVIDER === 'smtp-local' ? new SmtpLocalProvider(env.SMTP_HOST, env.SMTP_PORT) : null;
+  env.EMAIL_PROVIDER === 'resend'
+    ? new ResendProvider(env.RESEND_API_KEY as string)
+    : env.EMAIL_PROVIDER === 'smtp-local'
+      ? new SmtpLocalProvider(env.SMTP_HOST, env.SMTP_PORT)
+      : null;
 
 // BullMQ requires maxRetriesPerRequest: null on worker connections.
 const connection = new Redis(env.REDIS_URL, { maxRetriesPerRequest: null });
