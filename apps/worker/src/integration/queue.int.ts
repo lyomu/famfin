@@ -29,6 +29,8 @@ after(async () => {
 });
 
 test('a ping job is processed by the worker through real Redis', async () => {
+  // Listen before queuing, or a fast job can finish before the finish event is observed.
+  await events.waitUntilReady();
   const job = await queue.add('ping', { kind: 'ping' });
   const result = await job.waitUntilFinished(events, 10_000);
   assert.deepEqual(result, { pong: true });
