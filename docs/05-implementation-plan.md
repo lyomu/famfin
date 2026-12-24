@@ -17,6 +17,12 @@ Unit: money decimals, local date boundaries, month/year filters, state transitio
 
 ## Phase status log
 
+### UI redesign release to production (2026-12-24)
+- Released commit `b827e69` with owner authorisation; hosted CI passed on `main`. API and worker updated on VPS 8 with `devops-infra` `vps8/cutover/famfin-release.sh` after a local upgrade rehearsal; migration applied, restricted database role re-verified. Web deployed to Vercel (`radius.co.ke`).
+- Checked live: new build served, sign-in pages load with no browser errors, unknown-email message returned. No account was created and no signed-in page was checked in production.
+- Recovery: a pre-release database dump is kept on the server only. Scheduled and off-host backups are still not configured. Rollback notes are in `02-architecture-data.md`.
+- Still open: per-IP rate limits see proxy addresses; emailed login codes remain off; screen-reader, real-device and load testing.
+
 ### UI redesign: customer app, founder console, phone layout (2026-12-24)
 - Scope and approvals: decisions UI-1 to UI-4 in `01-product-decisions.md`. Includes migration `20261224090000_ui_redesign` (additive; rollback notes in `02`).
 - Passed locally: typecheck, E2E typecheck, ESLint on `apps`, `packages`, `e2e`, `scripts`; unit tests (API 29, web 4, mail 9, config 9, worker 2); build; migration on an empty database with no drift; API integration 134/134; worker integration 37/37; founder API tests 24/24; browser tests 20/20 plus the real-server founder journey 1/1 (installed Edge).
