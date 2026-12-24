@@ -82,6 +82,7 @@ test('real founder password/OTP, operations, private support, Mailpit campaign a
     await admin.getByRole('button', { name: 'View', exact: true }).click();
     await admin.getByRole('button', { name: 'Suspend household', exact: true }).click();
     await admin.getByLabel('Reason', { exact: true }).fill('Isolated phase 3 access restriction');
+    await admin.getByLabel('Type SUSPEND to confirm').fill('SUSPEND');
     await admin.getByLabel('Confirm your password').fill(PASSWORD);
     await admin.getByRole('button', { name: 'Confirm', exact: true }).click();
     await expect(admin.getByRole('dialog')).toHaveCount(0);
@@ -200,7 +201,13 @@ test('real founder password/OTP, operations, private support, Mailpit campaign a
     expect(audit.rows.some((r) => r.action === 'admin.support.read')).toBe(true);
     expect(JSON.stringify(audit.rows)).not.toContain('Private customer fixture content');
     expect(errors).toEqual([]);
+    // On a phone, Log out lives under More; the sidebar has it at desktop width.
+    await admin.setViewportSize({ width: 1440, height: 900 });
     await admin.getByRole('button', { name: 'Log out', exact: true }).click();
+    await admin
+      .getByRole('dialog', { name: 'Log out?' })
+      .getByRole('button', { name: 'Log out' })
+      .click();
     await expect(admin.getByRole('heading', { name: 'Founder sign-in' })).toBeVisible();
   } finally {
     await adminContext.close();

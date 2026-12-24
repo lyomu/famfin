@@ -158,7 +158,9 @@ export async function dispatchOutboxEvent(
           });
           return 'retry';
         }
-        if (!user || user.status !== 'active' || !user.emailVerifiedAt)
+        // A suspension notice goes to an account that is, by design, no longer active.
+        const expected = name === 'account_suspended' ? 'disabled' : 'active';
+        if (!user || user.status !== expected || !user.emailVerifiedAt)
           return finish('expired', { status: 'skipped', error: 'unverified' }, 'skipped');
         to = user.email;
         const h = ev.householdId
@@ -177,7 +179,9 @@ export async function dispatchOutboxEvent(
           member?.role !== 'administrator'
         )
           return finish('expired', { status: 'skipped', error: 'not_member' }, 'skipped');
-        if (name === 'bill_due_reminder') {
+        if (name === 'account_suspended') {
+          mail = renderNotification('account_suspended', { until: String(payload.until ?? '') });
+        } else if (name === 'bill_due_reminder') {
           if (user.notificationPreferences?.billReminders === false)
             return finish('expired', { status: 'skipped', error: 'preference_off' }, 'skipped');
           const bill = await tx.bill.findFirst({

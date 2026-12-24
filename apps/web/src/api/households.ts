@@ -11,8 +11,13 @@ export type Me = {
   email: string;
   fullName: string;
   activeHouseholdId: string | null;
+  currency: 'KES' | 'USD';
+  avatarUpdatedAt: string | null;
   households: Household[];
 };
+export const myAvatar = () => request<{ dataUrl: string | null }>('/users/me/avatar');
+export const memberAvatar = (id: string) =>
+  request<{ dataUrl: string | null }>(`/household/members/${id}/avatar`);
 export const me = () => request<Me>('/users/me');
 export const households = () => request<Household[]>('/households');
 export const switchHousehold = (id: string) =>
@@ -28,6 +33,7 @@ export type Member = {
   role: Household['role'];
   monthlyContribution: string;
   joinedAt: string;
+  avatarUpdatedAt: string | null;
 };
 export type Invitation = {
   id: string;

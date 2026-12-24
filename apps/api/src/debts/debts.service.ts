@@ -82,7 +82,7 @@ export class DebtsService {
         householdId: ctx.householdId,
         ...(q.includeArchived === 'true' ? {} : { archivedAt: null }),
       };
-    const [total, rows, sums] = await this.prisma.db.$transaction([
+    const [total, rows, live] = await this.prisma.db.$transaction([
       this.prisma.db.debt.count({ where }),
       this.prisma.db.debt.findMany({
         where,
@@ -90,16 +90,28 @@ export class DebtsService {
         skip: (p.page - 1) * p.limit,
         take: p.limit,
       }),
-      this.prisma.db.debt.aggregate({
+      this.prisma.db.debt.findMany({
         where: { householdId: ctx.householdId, archivedAt: null },
-        _sum: { balance: true },
+        select: { balance: true, openingBalance: true, monthlyPayment: true, dueDate: true },
       }),
     ]);
+    const zero = new Prisma.Decimal(0);
+    const open = live.filter((d) => !d.balance.isZero());
+    const today = nairobiToday(this.clock.now());
+    const due = open.map((d) => dateString(d.dueDate)).sort();
     return {
       items: rows.map((r) => this.output(r)),
       ...p,
       total,
-      totals: { outstanding: moneyString(sums._sum.balance ?? new Prisma.Decimal(0)) },
+      totals: {
+        outstanding: moneyString(live.reduce((sum, d) => sum.plus(d.balance), zero)),
+        monthlyObligations: moneyString(open.reduce((sum, d) => sum.plus(d.monthlyPayment), zero)),
+        repaid: moneyString(
+          live.reduce((sum, d) => sum.plus(d.openingBalance.minus(d.balance)), zero),
+        ),
+        overdueCount: due.filter((d) => d < today).length,
+        nextDue: due.find((d) => d >= today) ?? null,
+      },
     };
   }
   async get(ctx: FinanceCtx, id: string) {

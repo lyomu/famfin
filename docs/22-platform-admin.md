@@ -127,3 +127,7 @@ After the approved patch, `pnpm lint`, `pnpm --filter @famfin/worker typecheck`,
 GitHub read-only checks again found no push or pull-request runs for `31f0fc4976bbf63af84607c38a2210058a329ae6`. Local gitleaks is unavailable. No hosted CI or secret-scan pass is claimed. Full regression/build/release checks and complete accessibility review were not repeated. Existing release runbooks, SMTP uncertainty and staging/monitoring/queue-resilience requirements remain applicable.
 
 Changed files: CI workflow, root package/lockfile, the two handover documents and this document plus `05-implementation-plan.md`; retention formatting produced no tracked content change. Exact checks, logs, blockers and next decisions are in that tracker's 2026-12-06 follow-up entry. The approved formatting/advisory work is complete. Status remains **AWAITING OWNER REVIEW; CI/RELEASE GATES OPEN**. Next: phase review and separate authorization to commit/push for hosted CI and secret scanning. No production broadcast, live payment, deployment or real-founder provisioning.
+
+## UI redesign (2026-12-24)
+
+The console is split by page under `apps/web/src/admin/`. New: KPI trends, collection rate, subscription chart, service health strip, a user page at `/admin/users/:id` (activity, sessions, households, subscription, support) and Settings (display currency). Suspending needs a typed SUSPEND in addition to the reason and password. No IP, city or card/bank data is shown because the API does not hold it.

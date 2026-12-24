@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Header,
   HttpCode,
   Inject,
   Param,
@@ -79,6 +80,13 @@ export class HouseholdController {
   @HouseholdScoped('read')
   members(@Req() req: AppRequest) {
     return this.svc.members(HouseholdsService.ctx(req));
+  }
+
+  @Get('members/:id/avatar')
+  @Header('Cache-Control', 'private, no-store')
+  @HouseholdScoped('read')
+  memberAvatar(@Param() p: IdParam, @Req() req: AppRequest) {
+    return this.svc.memberAvatar(HouseholdsService.ctx(req), p.id);
   }
 
   @Get('invitations')

@@ -1,5 +1,5 @@
 import { expect, test } from './fixtures.js';
-import { addTransactionViaUi, loginViaUi, newDevice, signUpViaUi, today } from './helpers.js';
+import { addTransactionViaUi, loginViaUi, newDevice, signUpViaUi, todayShown } from './helpers.js';
 
 test.describe('sign-up, session and persistence', () => {
   test('sign up with an emailed code lands on an empty dashboard; nothing financial or secret is in browser storage', async ({
@@ -33,7 +33,7 @@ test.describe('sign-up, session and persistence', () => {
     await page.getByLabel('Email').fill('nobody@example.test');
     await page.getByLabel('Password', { exact: true }).fill('wrong password');
     await page.getByRole('button', { name: 'Log in', exact: true }).click();
-    await expect(page.getByRole('alert')).toContainText('Email or password is incorrect');
+    await expect(page.getByRole('alert')).toContainText('No account was found with this email.');
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
 
     const email = await signUpViaUi(page);
@@ -49,6 +49,10 @@ test.describe('sign-up, session and persistence', () => {
       page.getByRole('heading', { level: 1, name: /^Good (morning|afternoon|evening),/ }),
     ).toBeVisible();
     await page.getByRole('button', { name: 'Log out' }).click();
+    await page
+      .getByRole('dialog', { name: 'Log out?' })
+      .getByRole('button', { name: 'Log out' })
+      .click();
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
     await page.reload();
     await expect(page.getByRole('heading', { name: 'Welcome back' })).toBeVisible();
@@ -93,7 +97,7 @@ test.describe('transaction → budget → dashboard, persisted across reload and
     });
     await expect(page.getByRole('row', { name: /Weekly groceries/ })).toContainText('KES 1,250.50');
     await expect(page.getByRole('row', { name: /November salary/ })).toContainText('KES 100,000');
-    await expect(page.getByRole('row', { name: /Weekly groceries/ })).toContainText(today());
+    await expect(page.getByRole('row', { name: /Weekly groceries/ })).toContainText(todayShown());
 
     await page.getByRole('link', { name: 'Budgets' }).click();
     await page.getByRole('button', { name: 'Add budget' }).click();
@@ -154,10 +158,10 @@ test.describe('transaction → budget → dashboard, persisted across reload and
       .getByRole('row', { name: /Weekly groceries/ })
       .getByRole('button', { name: 'Delete' })
       .click();
-    await page
-      .getByRole('dialog', { name: 'Delete transaction' })
-      .getByRole('button', { name: 'Confirm' })
-      .click();
+    const remove = page.getByRole('dialog', { name: 'Delete transaction' });
+    await expect(remove.getByRole('button', { name: 'Delete' })).toBeDisabled();
+    await remove.getByLabel('Type DELETE to confirm').fill('DELETE');
+    await remove.getByRole('button', { name: 'Delete' }).click();
     await expect(page.getByRole('row', { name: /Weekly groceries/ })).toHaveCount(0);
     await page.getByRole('link', { name: 'Overview' }).click();
     await expect(stat('Monthly spending')).toHaveText('KES 0');

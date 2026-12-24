@@ -15,7 +15,8 @@ export type TemplateName =
   | 'subscription_canceled'
   | 'ownership_transfer_requested'
   | 'ownership_transfer_completed'
-  | 'household_closed';
+  | 'household_closed'
+  | 'account_suspended';
 
 export interface OtpCodeVars {
   code: string;
@@ -137,6 +138,14 @@ export function renderNotification(
       return {
         subject: `Ownership of ${v.householdName} has changed`,
         text: `${v.toName} is now the Owner of "${v.householdName}" on FamFin.\n`,
+      };
+    case 'account_suspended':
+      return {
+        subject: 'Your FamFin account has been suspended',
+        text:
+          `Your FamFin account has been suspended and you have been signed out. ` +
+          (v.until ? `Access returns on ${v.until.slice(0, 10)}. ` : '') +
+          `Contact FamFin support if you believe this is a mistake.\n`,
       };
     case 'household_closed':
       return {

@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Notice, Page } from '@famfin/contracts';
 import { request, errorText } from '../api/client';
 import { PageHeader, Card, EmptyState, ErrorState, Skeleton } from '../components/ui';
+import { Icon } from '../components/DesignIcon';
 import { Pagination } from './Support';
 
 export function UpdateBanner() {
@@ -68,7 +69,12 @@ export function UpdatesPage() {
           {notices.data.items.length ? (
             notices.data.items.map((n) => (
               <Card key={n.id}>
-                <h2>{n.title}</h2>
+                <div className="person">
+                  <span className="tile" aria-hidden="true">
+                    <Icon name="bell" />
+                  </span>
+                  <h2>{n.title}</h2>
+                </div>
                 <p className="communication-text">{n.body}</p>
                 <button
                   className="btn secondary small"
@@ -80,7 +86,9 @@ export function UpdatesPage() {
               </Card>
             ))
           ) : (
-            <EmptyState>No current notices.</EmptyState>
+            <EmptyState icon="bell" title="No current notices.">
+              Product news from FamFin appears here.
+            </EmptyState>
           )}
           <Pagination page={page} total={notices.data.total} change={setPage} />
         </>

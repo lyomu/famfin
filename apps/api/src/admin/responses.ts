@@ -41,6 +41,17 @@ export class AdminOverviewResponse implements AdminOverview {
   @ApiProperty() pendingPrivacyRequests!: number;
   @ApiProperty() failedEmails!: number;
   @ApiProperty() paymentIssues!: number;
+  @ApiProperty() pendingEmails!: number;
+  @ApiProperty({ type: String, nullable: true }) oldestPendingEmailAt!: string | null;
+  @ApiProperty() newUsers!: number;
+  @ApiProperty() newHouseholds!: number;
+  @ApiProperty({ type: [Number] }) usersTrend!: number[];
+  @ApiProperty({ type: [Number] }) householdsTrend!: number[];
+  @ApiProperty({ type: 'array', items: { type: 'object' } })
+  collectionsDaily!: { date: string; amount: string }[];
+  @ApiProperty() collections30!: string;
+  @ApiProperty() collectionsPrevious30!: string;
+  @ApiProperty({ type: Number, nullable: true }) collectionRate!: number | null;
   @ApiProperty({
     description: 'Decimal KES string; all currently supported providers are test/sandbox.',
   })

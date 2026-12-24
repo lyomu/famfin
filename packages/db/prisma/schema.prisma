@@ -60,6 +60,9 @@ model User {
   passwordHash    String    @map("password_hash")
   fullName        String    @map("full_name")
   status          String    @default("active") // active | disabled (CHECK in migration)
+  suspendedUntil  DateTime? @map("suspended_until") @db.Timestamptz(6)
+  suspensionReason String?  @map("suspension_reason")
+  passwordResetRequiredAt DateTime? @map("password_reset_required_at") @db.Timestamptz(6)
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
 
@@ -91,7 +94,10 @@ model User {
   ownershipTransfersInitiated OwnershipTransfer[] @relation("TransferFrom")
   ownershipTransfersReceived  OwnershipTransfer[] @relation("TransferTo")
   dataRightsRequests DataRightsRequest[]
+  avatar UserAvatar?
+  platformSettingsUpdates PlatformSettings[]
 
+  @@index([suspendedUntil])
   @@map("users")
 }
 
@@ -99,6 +105,7 @@ model SupportTicket {
   id String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   userId String @map("user_id") @db.Uuid
   subject String
+  category String?
   status String @default("open")
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -785,4 +792,24 @@ model PrivacyReview {
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   @@index([requestId, createdAt])
   @@map("privacy_reviews")
+}
+
+/// Profile photo, already cropped and re-encoded by the browser. At most 64 KB (CHECK in migration).
+model UserAvatar {
+  userId String @id @map("user_id") @db.Uuid
+  mime String
+  data Bytes
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  @@map("user_avatars")
+}
+
+/// Singleton. currency only relabels household amounts; nothing is converted and billing stays KES.
+model PlatformSettings {
+  id Int @id @default(1)
+  currency String @default("KES")
+  updatedBy String? @map("updated_by") @db.Uuid
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+  editor User? @relation(fields: [updatedBy], references: [id], onDelete: Restrict)
+  @@map("platform_settings")
 }

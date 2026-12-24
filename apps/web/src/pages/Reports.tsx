@@ -7,10 +7,16 @@ import {
   Card,
   EmptyState,
   ErrorState,
-  kes,
+  KpiCard,
+  money,
+  Popover,
+  todayNairobi,
   ProgressBar,
   Skeleton,
 } from '../components/ui';
+import { BarChart, Donut } from '../components/charts';
+import { Icon } from '../components/DesignIcon';
+import { cents, formatDate, shiftMonth } from '../format';
 import { canManage } from './finance-shared';
 type Props = {
   hid: string;
@@ -29,10 +35,32 @@ export function saveBlob(blob: Blob, name: string) {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-const cents = (value: string) => {
-  const [whole = '0', fraction = ''] = value.split('.');
-  return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
-};
+type Range = { from: string; to: string };
+const DAY = 86_400_000;
+const iso = (time: number) => new Date(time).toISOString().slice(0, 10);
+function presets(today: string): [string, Range | null][] {
+  const month = `${today.slice(0, 7)}-01`;
+  return [
+    ['This month', { from: month, to: today }],
+    ['Last month', { from: shiftMonth(month, -1), to: iso(Date.parse(month) - DAY) }],
+    ['Last 3 months', { from: shiftMonth(month, -2), to: today }],
+    ['This year', { from: `${today.slice(0, 4)}-01-01`, to: today }],
+    ['All time', null],
+  ];
+}
+/** The period of the same length immediately before. */
+function previous({ from, to }: Range): Range {
+  const length = Date.parse(to) - Date.parse(from);
+  const end = Date.parse(from) - DAY;
+  return { from: iso(end - length), to: iso(end) };
+}
+function change(current: string, before: string | undefined) {
+  if (before === undefined) return undefined;
+  const was = cents(before);
+  if (was === 0n) return 'No figure for the previous period';
+  const diff = ((cents(current) - was) * 100n) / (was < 0n ? -was : was);
+  return `${diff > 0n ? '▲' : diff < 0n ? '▼' : ''} ${diff < 0n ? -diff : diff}% vs previous period`;
+}
 export function ReportsPage({ hid, role, notify, expired = false, restrictedTitle }: Props) {
   const [from, setFrom] = useState(''),
     [to, setTo] = useState(''),
@@ -43,7 +71,17 @@ export function ReportsPage({ hid, role, notify, expired = false, restrictedTitl
     queryFn: () => (range ? summaryRange(range.from, range.to) : summary('all')),
     enabled: !expired,
   });
-  const expenseCategories = report.data?.byCategory.filter((c) => c.type === 'expense') ?? [],
+  const before = useQuery({
+    queryKey: ['summary', hid, 'reports', 'previous', range],
+    queryFn: () => {
+      const p = previous(range!);
+      return summaryRange(p.from, p.to);
+    },
+    enabled: !expired && !!range,
+  });
+  const expenseCategories = [
+      ...(report.data?.byCategory.filter((c) => c.type === 'expense') ?? []),
+    ].sort((a, b) => (cents(b.total) > cents(a.total) ? 1 : -1)),
     max = expenseCategories.reduce(
       (value, c) => (cents(c.total) > value ? cents(c.total) : value),
       0n,
@@ -69,23 +107,28 @@ export function ReportsPage({ hid, role, notify, expired = false, restrictedTitl
         title={expired ? (restrictedTitle ?? 'Trial ended') : 'Financial reports'}
         description="Income and spending come from transactions; savings and obligations are shown separately."
       >
-        {canManage(role) && !expired && (
-          <button
+        {(role === 'owner' || (canManage(role) && !expired)) && (
+          <Popover
+            label="Export"
             className="btn secondary"
-            disabled={downloading}
-            onClick={() => void exportFile('csv')}
+            trigger={
+              <>
+                <Icon name="download" />
+                {downloading ? 'Preparing…' : 'Export'}
+              </>
+            }
           >
-            {downloading ? 'Preparing…' : 'Export transactions CSV'}
-          </button>
-        )}
-        {role === 'owner' && (
-          <button
-            className="btn secondary"
-            disabled={downloading}
-            onClick={() => void exportFile('json')}
-          >
-            {downloading ? 'Preparing…' : 'Download full export (JSON)'}
-          </button>
+            {!expired && canManage(role) && (
+              <button disabled={downloading} onClick={() => void exportFile('csv')}>
+                Export transactions CSV
+              </button>
+            )}
+            {role === 'owner' && (
+              <button disabled={downloading} onClick={() => void exportFile('json')}>
+                Download full export (JSON)
+              </button>
+            )}
+          </Popover>
         )}
       </PageHeader>
       {expired ? (
@@ -99,6 +142,22 @@ export function ReportsPage({ hid, role, notify, expired = false, restrictedTitl
         <>
           <Card>
             <div className="toolbarleft">
+              <div className="segmented" role="group" aria-label="Period">
+                {presets(todayNairobi()).map(([label, value]) => (
+                  <button
+                    key={label}
+                    type="button"
+                    aria-pressed={value?.from === range?.from && value?.to === range?.to}
+                    onClick={() => {
+                      setRange(value);
+                      setFrom(value?.from ?? '');
+                      setTo(value?.to ?? '');
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
               <label>
                 From <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
               </label>
@@ -112,17 +171,12 @@ export function ReportsPage({ hid, role, notify, expired = false, restrictedTitl
               >
                 Apply dates
               </button>
-              <button
-                className="btn secondary small"
-                onClick={() => {
-                  setFrom('');
-                  setTo('');
-                  setRange(null);
-                }}
-              >
-                All time
-              </button>
             </div>
+            {range && (
+              <p className="sub">
+                {formatDate(range.from)} to {formatDate(range.to)}
+              </p>
+            )}
           </Card>
           {report.isPending ? (
             <Skeleton />
@@ -130,59 +184,88 @@ export function ReportsPage({ hid, role, notify, expired = false, restrictedTitl
             <ErrorState error={report.error} retry={() => void report.refetch()} />
           ) : (
             <>
-              <div className="grid stats">
-                {[
-                  ['Income', report.data.income],
-                  ['Expenses', report.data.expenses],
-                  ['Net (income − expenses)', report.data.net],
-                  ['Outstanding debt', report.data.position.debtOutstanding],
-                ].map(([name, value]) => (
-                  <Card key={name}>
-                    <div className="stathead">{name}</div>
-                    <div className="amount">{kes(value ?? '0.00')}</div>
-                  </Card>
-                ))}
+              <div className="kpis">
+                <KpiCard
+                  label="Income"
+                  value={money(report.data.income)}
+                  detail={range ? change(report.data.income, before.data?.income) : undefined}
+                  icon="wallet"
+                />
+                <KpiCard
+                  label="Expenses"
+                  value={money(report.data.expenses)}
+                  detail={range ? change(report.data.expenses, before.data?.expenses) : undefined}
+                  icon="swap"
+                  tone="amber"
+                />
+                <KpiCard
+                  label="Net (income − expenses)"
+                  value={money(report.data.net)}
+                  detail={range ? change(report.data.net, before.data?.net) : undefined}
+                  icon="chart"
+                  tone={report.data.net.startsWith('-') ? 'red' : 'green'}
+                />
+                <KpiCard
+                  label="Outstanding debt"
+                  value={money(report.data.position.debtOutstanding)}
+                  icon="card"
+                  tone="purple"
+                />
               </div>
-              <div className="grid dashgrid">
+              <Card>
+                <h2>Six month trend</h2>
+                <BarChart data={report.data.monthly} format={money} />
+              </Card>
+              <div className="grid dashboard-grid">
                 <Card>
                   <h2>Spending by category</h2>
                   {expenseCategories.length === 0 ? (
-                    <EmptyState>No expenses in this period.</EmptyState>
+                    <EmptyState icon="chart">No expenses in this period.</EmptyState>
                   ) : (
-                    expenseCategories.map((c) => {
-                      const pct = max === 0n ? '0' : String(Number((cents(c.total) * 100n) / max));
-                      return (
+                    <>
+                      <Donut
+                        label="Share of spending by category"
+                        items={expenseCategories.map((c) => ({
+                          name: c.name,
+                          value: Number(cents(c.total)),
+                          display: '',
+                        }))}
+                      />
+                      {expenseCategories.map((c) => (
                         <div className="progressrow" key={c.categoryId}>
                           <div className="progressmeta">
                             <span>{c.name}</span>
-                            <span>{kes(c.total)}</span>
+                            <span>{money(c.total)}</span>
                           </div>
-                          <ProgressBar value={pct} label={`${c.name} share of spending`} />
+                          <ProgressBar
+                            value={max === 0n ? 0 : Number((cents(c.total) * 100n) / max)}
+                            label={`${c.name} share of spending`}
+                          />
                         </div>
-                      );
-                    })
+                      ))}
+                    </>
                   )}
                 </Card>
                 <Card>
                   <h2>Financial snapshot</h2>
                   <div className="settingsrow">
                     <span>Cash flow net</span>
-                    <strong>{kes(report.data.net)}</strong>
+                    <strong>{money(report.data.net)}</strong>
                   </div>
                   <div className="settingsrow">
                     <span>Savings goals</span>
                     <strong>
-                      {kes(report.data.position.goalsSaved)} of{' '}
-                      {kes(report.data.position.goalsTarget)}
+                      {money(report.data.position.goalsSaved)} of{' '}
+                      {money(report.data.position.goalsTarget)}
                     </strong>
                   </div>
                   <div className="settingsrow">
                     <span>Debt outstanding</span>
-                    <strong>{kes(report.data.position.debtOutstanding)}</strong>
+                    <strong>{money(report.data.position.debtOutstanding)}</strong>
                   </div>
                   <div className="settingsrow">
                     <span>Unpaid bills</span>
-                    <strong>{kes(report.data.position.billsUnpaidTotal)}</strong>
+                    <strong>{money(report.data.position.billsUnpaidTotal)}</strong>
                   </div>
                   <p className="sub">{report.data.position.billsOverdueCount} overdue bills</p>
                 </Card>

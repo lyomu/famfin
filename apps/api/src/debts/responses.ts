@@ -14,6 +14,10 @@ export class DebtResponse {
 }
 export class DebtTotals {
   @ApiProperty() outstanding!: string;
+  @ApiProperty() monthlyObligations!: string;
+  @ApiProperty() repaid!: string;
+  @ApiProperty() overdueCount!: number;
+  @ApiProperty({ nullable: true }) nextDue!: string | null;
 }
 export class DebtList {
   @ApiProperty({ type: [DebtResponse] }) items!: DebtResponse[];

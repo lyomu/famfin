@@ -43,3 +43,8 @@ export const reset = (challengeId: string, code: string, newPassword: string) =>
     method: 'POST',
     body: JSON.stringify({ challengeId, code, newPassword }),
   });
+export const verifyResetCode = (challengeId: string, code: string) =>
+  request<void>('/auth/password/verify-code', {
+    method: 'POST',
+    body: JSON.stringify({ challengeId, code }),
+  });

@@ -28,7 +28,17 @@ export type Repayment = {
 };
 export type List<T> = { items: T[]; page: number; limit: number; total: number };
 export const debts = (archived = false) =>
-  request<List<Debt> & { totals: { outstanding: string } }>(`/debts?includeArchived=${archived}`);
+  request<
+    List<Debt> & {
+      totals: {
+        outstanding: string;
+        monthlyObligations: string;
+        repaid: string;
+        overdueCount: number;
+        nextDue: string | null;
+      };
+    }
+  >(`/debts?includeArchived=${archived}`);
 export const createDebt = (body: {
   name: string;
   original: string;

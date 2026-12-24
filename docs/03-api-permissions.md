@@ -41,3 +41,16 @@ For destructive deletion of budgets/goals/debts/bills with history, archive or d
 | Personal settings | Yes | Yes | Yes | Yes |
 
 Subscription guard runs after authentication and membership/role checks. trialing/active allow role-authorized access; past_due read-only for finance and household mutations; expired/canceled deny normal finance reads/writes. Owner recovery billing, auth, personal security, household switching and approved data rights remain accessible. Effective entitlement computed from timestamps at request time, not solely cron status; guard exceptions explicit allowlist, tested for each state. Removal/revocation must take effect immediately despite an unexpired access token. Invitation acceptance does not grant a new trial. Never allow client-supplied role/owner fields to escalate privileges.
+
+## Routes added by the UI redesign (2026-12-24)
+| Route | Access |
+|---|---|
+| `POST /auth/password/verify-code` | Public, rate limited. Wrong guesses use the code's 5 attempts; a correct check does not consume the code. |
+| `GET/PUT/DELETE /users/me/avatar` | Own account only. |
+| `GET /household/members/:id/avatar` | Active members of the same household. |
+| `POST /budgets/copy-previous` | Same roles as creating a budget. Atomic; skips existing budgets and archived categories. |
+| `GET/POST /admin/settings` | Founder, recent password confirmation; writes are audited. |
+| `GET /admin/users/:id/activity` | Founder. Allowlisted audit events; finance events carry a name only. |
+| `POST /admin/users/:id/actions` | Adds `revoke_session`, timed `suspend` with optional email, and `revoke_sessions` with optional forced password reset. |
+
+Login now answers `email_not_found` or `wrong_password`. After a correct password it may answer `account_suspended` or `password_reset_required`.

@@ -30,6 +30,7 @@ import { HouseholdsService } from '../households/households.service.js';
 import {
   BudgetQuery,
   CategoryQuery,
+  CopyBudgetsDto,
   CreateBudgetDto,
   CreateCategoryDto,
   CreateTransactionDto,
@@ -176,6 +177,15 @@ export class BudgetsController {
   )
   create(@Req() req: AppRequest, @Body() dto: CreateBudgetDto) {
     return this.svc.createBudget(HouseholdsService.ctx(req), dto);
+  }
+  @Post('copy-previous')
+  @HttpCode(200)
+  @HouseholdScoped('write')
+  @Roles('owner', 'administrator')
+  @ApiOperation({ summary: "Copy last month's budgets into a month (skips existing ones)" })
+  @Errors()
+  copyPrevious(@Req() req: AppRequest, @Body() dto: CopyBudgetsDto) {
+    return this.svc.copyPreviousBudgets(HouseholdsService.ctx(req), dto.periodMonth);
   }
   @Get(':id')
   @HouseholdScoped('read')

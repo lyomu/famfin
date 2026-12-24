@@ -46,6 +46,9 @@ import {
 import { AdminOperationsService } from './operations.service.js';
 import {
   AdminActionDto,
+  AdminActivityQuery,
+  AdminSettingsDto,
+  AdminUserParam,
   AdminPasswordDto,
   AdminQuery,
   AdminRecordParam,
@@ -210,6 +213,54 @@ export class AdminController {
       });
       throw error;
     }
+  }
+
+  @Get('settings')
+  @ApiOperation({ summary: 'Platform settings (recent password confirmation required)' })
+  settings(@Req() req: AppRequest) {
+    this.auth.recent(req.admin!);
+    return this.operations.settings();
+  }
+
+  @Post('settings')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Set the display currency; relabels household amounts, converts nothing',
+  })
+  async updateSettings(@Req() req: AppRequest, @Body() dto: AdminSettingsDto) {
+    try {
+      this.trusted(req);
+      this.auth.recent(req.admin!);
+      return await this.operations.updateSettings(dto.currency, req.admin!, req.id);
+    } catch (error) {
+      await this.audit.record({
+        action: 'admin.settings.update',
+        outcome: 'denied',
+        actorUserId: req.admin!.userId,
+        requestId: req.id,
+        targetType: 'settings',
+      });
+      throw error;
+    }
+  }
+
+  @Get('users/:id/activity')
+  @ApiOperation({ summary: 'Allowlisted account activity; never amounts or descriptions' })
+  async activity(
+    @Req() req: AppRequest,
+    @Param() p: AdminUserParam,
+    @Query() query: AdminActivityQuery,
+  ) {
+    const result = await this.operations.activity(p.id, query);
+    await this.audit.record({
+      action: 'admin.detail',
+      outcome: 'success',
+      actorUserId: req.admin!.userId,
+      requestId: req.id,
+      targetType: 'users',
+      targetId: p.id,
+    });
+    return result;
   }
 
   @Get(':resource')

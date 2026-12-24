@@ -16,6 +16,16 @@ export const today = () => {
   const p = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Nairobi' }).format(new Date());
   return p; // YYYY-MM-DD in Nairobi
 };
+/** Today as the app shows it, e.g. "16 Dec 2026". */
+export const todayShown = () =>
+  new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Africa/Nairobi',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  })
+    .format(new Date())
+    .replace('Sept', 'Sep');
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Newest email to `to`, optionally only once there are more than `after` messages (for resends). */
@@ -121,6 +131,8 @@ export async function addTransactionViaUi(
   },
 ) {
   await page.getByRole('link', { name: 'Transactions' }).click();
+  // The Overview has its own "Add transaction"; wait until it has been replaced.
+  await expect(page.getByRole('heading', { level: 1, name: 'Transactions' })).toBeVisible();
   await page.getByRole('button', { name: 'Add transaction' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add transaction' });
   if (t.type) await dialog.getByLabel('Type').selectOption({ label: t.type });

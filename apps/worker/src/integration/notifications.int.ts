@@ -6,6 +6,7 @@ import { createPrisma } from '@famfin/db';
 import type { MailMessage, MailProvider } from '@famfin/mail';
 import { dispatchOutboxEvent } from '../dispatch.js';
 import type { DispatchDeps } from '../dispatch.js';
+import { sweepSuspensions } from '../suspensions.js';
 import { sweepBills, sweepBudgets, sweepTrials } from '../notifications.js';
 
 /** Requires real PostgreSQL (pnpm services:up). Uses a fake clock and a capturing fake provider only. */
@@ -398,4 +399,24 @@ describe('delivery policy', () => {
     await sweepBills(prisma, at('2026-12-04T09:00:00Z'));
     assert.equal(await mine(c), 0, 'preference off applies in every household');
   });
+});
+
+test('expired suspensions end; indefinite and future ones stay', async () => {
+  const make = async (suspendedUntil: Date | null) => {
+    const u = await user();
+    await prisma.user.update({
+      where: { id: u.id },
+      data: { status: 'disabled', suspendedUntil, suspensionReason: 'fixture' },
+    });
+    return u.id;
+  };
+  const past = await make(new Date('2026-01-01T00:00:00Z'));
+  const future = await make(new Date('2027-01-01T00:00:00Z'));
+  const forever = await make(null);
+  await sweepSuspensions(prisma, at('2026-06-01T00:00:00Z'));
+  const status = async (id: string) =>
+    (await prisma.user.findUniqueOrThrow({ where: { id } })).status;
+  assert.equal(await status(past), 'active');
+  assert.equal(await status(future), 'disabled');
+  assert.equal(await status(forever), 'disabled');
 });

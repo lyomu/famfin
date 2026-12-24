@@ -41,3 +41,12 @@ All tenant child relations must be tenant-consistent (composite FK where practic
 
 Founder phase 2 adds account-scoped `support_tickets`/`support_messages` (customer ownership, never household-shared), `announcements`, immutable `announcement_campaigns`/`campaign_recipients`, and `announcement_dismissals`. These contain submitted support or platform communication content, not household financial records. Campaign audience is frozen at confirmed publication, delivery queues at most 100 recipients per tick and rechecks account/consent/lifecycle at send time. SQL triggers, constraints, locks, recovery and local-only broadcast boundaries are documented in `22-platform-admin.md`.
 Income/expense flows derive from transaction rows; allocations/contributions are not new income/expense. If a bill/debt is settled, create linked expense in same DB transaction with settlement history. Prevent editing/deleting linked expenses directly; use audited correction workflow. Do not sum goal allocations into spending. Reports use inclusive date-only filters or explicit half-open timestamp boundaries; month is Nairobi local calendar. Avoid stale cached dashboard totals. Initial local data migration optional, explicit, transactional and idempotent after owner approval.
+
+## UI redesign schema (2026-12-24, migration `20261224090000_ui_redesign`)
+Additive only.
+- `user_avatars`: one row per user; content type and bytes, at most 64 KB.
+- `platform_settings`: a single row holding the display currency (`KES` or `USD`). Household and invoice KES constraints are unchanged.
+- `users`: nullable `suspended_until`, `suspension_reason`, `password_reset_required_at`.
+- `support_tickets.category`: nullable.
+
+**Rollback:** redeploy the previous API, worker and web images; the previous code ignores the new tables and columns, so the schema can stay. Before rolling back, reactivate or note any timed suspensions, because the old worker will not expire them, and the old API will not enforce a forced password reset. Dropping the objects is a separate, approved data change (it deletes photos).

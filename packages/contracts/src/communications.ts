@@ -5,9 +5,11 @@ export interface Page<T> {
   total: number;
 }
 export type TicketStatus = 'open' | 'awaiting_customer' | 'resolved';
+export type TicketCategory = 'account' | 'billing' | 'transactions' | 'household' | 'other';
 export interface TicketSummary {
   id: string;
   subject: string;
+  category: TicketCategory | null;
   status: TicketStatus;
   createdAt: string;
   updatedAt: string;
@@ -21,6 +23,7 @@ export interface SupportMessage {
 export interface TicketThread {
   id: string;
   subject: string;
+  category: TicketCategory | null;
   status: TicketStatus;
   messages: Page<SupportMessage>;
 }

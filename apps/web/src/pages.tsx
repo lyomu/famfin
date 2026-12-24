@@ -1,8 +1,14 @@
-﻿import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import type { FormEvent } from 'react';
-import { budgets, createBudget, deleteBudget, patchBudget } from './api/budgets';
+import {
+  budgets,
+  copyPreviousBudgets,
+  createBudget,
+  deleteBudget,
+  patchBudget,
+} from './api/budgets';
 import type { Budget } from './api/budgets';
 import { categories, createCategory, patchCategory } from './api/categories';
 import { errorText, fieldErrorsOf } from './api/client';
@@ -16,16 +22,23 @@ import type { Transaction, TransactionBody } from './api/transactions';
 import {
   PageHeader,
   Card,
-  ConfirmDialog,
+  DeleteDialog,
   EmptyState,
   ErrorState,
   FormField,
-  kes,
+  IconButton,
+  KpiCard,
+  money,
   Modal,
+  Pill,
   ProgressBar,
   Skeleton,
   todayNairobi,
 } from './components/ui';
+import { Icon } from './components/DesignIcon';
+import { CategoryTile } from './components/category';
+import { budgetTone } from './components/budget';
+import { currencyCode, formatDate, formatMonth, shiftMonth } from './format';
 type Props = { hid: string; role: string; notify: (message: string) => void };
 const canManage = (role: string) => role === 'owner' || role === 'administrator';
 const canCreate = (role: string) => role !== 'viewer';
@@ -74,6 +87,23 @@ export function TransactionsPage({ hid, role, notify }: Props) {
     queryKey: ['transactions', hid, filters],
     queryFn: () => transactions(filters),
   });
+  const chips: [string, () => void][] = [];
+  if (type) chips.push([type === 'expense' ? 'Expenses' : 'Income', () => setType('')]);
+  if (categoryId)
+    chips.push([
+      cats.data?.find((c) => c.id === categoryId)?.name ?? 'Category',
+      () => setCategoryId(''),
+    ]);
+  if (q)
+    chips.push([
+      `“${q}”`,
+      () => {
+        setQ('');
+        setDebounced('');
+      },
+    ]);
+  if (from) chips.push([`From ${formatDate(from)}`, () => setFrom('')]);
+  if (to) chips.push([`To ${formatDate(to)}`, () => setTo('')]);
   async function remove() {
     if (!deleting) return;
     setPending(true);
@@ -164,16 +194,51 @@ export function TransactionsPage({ hid, role, notify }: Props) {
             />
           </label>
         </div>
+        {chips.length > 0 && (
+          <div className="chips">
+            {chips.map(([label, clear]) => (
+              <span className="chip" key={label}>
+                {label}
+                <button
+                  type="button"
+                  aria-label={`Remove filter ${label}`}
+                  onClick={() => {
+                    clear();
+                    setPage(1);
+                  }}
+                >
+                  ×
+                </button>
+              </span>
+            ))}
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => {
+                setType('');
+                setCategoryId('');
+                setQ('');
+                setDebounced('');
+                setFrom('');
+                setTo('');
+                setPage(1);
+              }}
+            >
+              Clear filters
+            </button>
+            {list.data && <span className="sub">{list.data.total} results</span>}
+          </div>
+        )}
         {list.isPending ? (
           <Skeleton />
         ) : list.isError ? (
           <ErrorState error={list.error} retry={() => void list.refetch()} />
         ) : list.data.items.length === 0 ? (
-          <EmptyState>No transactions match these filters.</EmptyState>
+          <EmptyState icon="swap">No transactions match these filters.</EmptyState>
         ) : (
           <>
             <div className="tablewrap">
-              <table className="table">
+              <table className="table stacked">
                 <thead>
                   <tr>
                     <th>Date</th>
@@ -181,30 +246,56 @@ export function TransactionsPage({ hid, role, notify }: Props) {
                     <th>Category</th>
                     <th>Type</th>
                     <th>Method</th>
-                    <th>Amount</th>
+                    <th className="num">Amount</th>
                     <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {list.data.items.map((t) => (
                     <tr key={t.id}>
-                      <td>{t.date}</td>
-                      <td>{t.description}</td>
-                      <td>{t.categoryName}</td>
-                      <td>{t.type}</td>
-                      <td>{t.method}</td>
-                      <td>{kes(t.amount)}</td>
-                      <td>
-                        {t.canEdit && (
-                          <>
-                            <button className="btn secondary small" onClick={() => setEditing(t)}>
-                              Edit
-                            </button>{' '}
-                            <button className="btn danger small" onClick={() => setDeleting(t)}>
-                              Delete
+                      <td data-label="Date">{formatDate(t.date)}</td>
+                      <td data-label="Description">{t.description}</td>
+                      <td data-label="Category">{t.categoryName}</td>
+                      <td data-label="Type">
+                        <Pill tone={t.type === 'income' ? 'green' : 'amber'}>{t.type}</Pill>
+                      </td>
+                      <td data-label="Method">
+                        <Pill tone="grey">{t.method}</Pill>
+                      </td>
+                      <td data-label="Amount" className="num">
+                        <strong className={t.type === 'income' ? 'positive' : ''}>
+                          {t.type === 'income' ? '+' : '−'} {money(t.amount)}
+                        </strong>
+                      </td>
+                      <td data-label="Actions">
+                        <div className="actions">
+                          {t.canEdit && (
+                            <>
+                              <IconButton label="Edit" icon="edit" onClick={() => setEditing(t)} />
+                              <IconButton
+                                label="Delete"
+                                icon="trash"
+                                danger
+                                onClick={() => setDeleting(t)}
+                              />
+                            </>
+                          )}
+                          {t.linked && (
+                            <button
+                              type="button"
+                              className="icon-button"
+                              aria-label="Why this is locked"
+                              data-tip={`Recorded from a ${t.source?.type === 'bill_payment' ? 'bill' : 'loan repayment'}. Reverse it there to change it.`}
+                              onClick={() =>
+                                notify(
+                                  `Recorded from a ${t.source?.type === 'bill_payment' ? 'bill payment' : 'loan repayment'}. Reverse it there to change it.`,
+                                )
+                              }
+                            >
+                              <Icon name="lock" />
                             </button>
-                          </>
-                        )}
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -244,8 +335,9 @@ export function TransactionsPage({ hid, role, notify }: Props) {
         />
       )}
       {deleting && (
-        <ConfirmDialog
+        <DeleteDialog
           title="Delete transaction"
+          description={`Delete “${deleting.description}” (${money(deleting.amount)})? This cannot be undone.`}
           onClose={() => setDeleting(null)}
           onConfirm={() => void remove()}
           pending={pending}
@@ -260,14 +352,16 @@ export function TransactionForm({
   initial,
   close,
   notify,
+  startType = 'expense',
 }: {
   hid: string;
   initial: Transaction | null;
+  startType?: 'expense' | 'income';
   close: () => void;
   notify: (s: string) => void;
 }) {
   const qc = useQueryClient();
-  const [type, setType] = useState<'expense' | 'income'>(initial?.type ?? 'expense'),
+  const [type, setType] = useState<'expense' | 'income'>(initial?.type ?? startType),
     [amount, setAmount] = useState(initial?.amount ?? ''),
     [description, setDescription] = useState(initial?.description ?? ''),
     [categoryId, setCategoryId] = useState(initial?.categoryId ?? ''),
@@ -330,7 +424,7 @@ export function TransactionForm({
               </select>
             )}
           </FormField>
-          <FormField label="Amount (KES)" error={fields.amount}>
+          <FormField label={`Amount (${currencyCode()})`} error={fields.amount}>
             {(id, err) => (
               <input
                 id={id}
@@ -436,7 +530,8 @@ export function BudgetsPage({ hid, role, notify }: Props) {
     [editing, setEditing] = useState<Budget | null | false>(false),
     [deleting, setDeleting] = useState<Budget | null>(null),
     [pending, setPending] = useState(false),
-    [manageCats, setManageCats] = useState(false);
+    [manageCats, setManageCats] = useState(false),
+    [byUse, setByUse] = useState(false);
   const list = useQuery({ queryKey: ['budgets', hid, month], queryFn: () => budgets(month) });
   async function remove() {
     if (!deleting) return;
@@ -452,11 +547,30 @@ export function BudgetsPage({ hid, role, notify }: Props) {
       setPending(false);
     }
   }
+  async function copyLast() {
+    setPending(true);
+    try {
+      const { copied } = await copyPreviousBudgets(month);
+      notify(copied ? `Copied ${copied} budget${copied === 1 ? '' : 's'}` : 'Nothing new to copy');
+      invalidateFinance(qc);
+    } catch (e) {
+      notify(errorText(e));
+    } finally {
+      setPending(false);
+    }
+  }
+  const items = [...(list.data?.items ?? [])];
+  if (byUse) items.sort((a, b) => Number(b.percentUsed) - Number(a.percentUsed));
   return (
     <>
       <PageHeader title="Budgets">
+        <IconButton
+          label="Previous month"
+          icon="left"
+          onClick={() => setMonth(shiftMonth(month, -1))}
+        />
         <label>
-          Month{' '}
+          <span className="sr-only">Month</span>
           <input
             type="month"
             value={month.slice(0, 7)}
@@ -465,8 +579,16 @@ export function BudgetsPage({ hid, role, notify }: Props) {
             }}
           />
         </label>
+        <IconButton
+          label="Next month"
+          icon="chevron"
+          onClick={() => setMonth(shiftMonth(month, 1))}
+        />
         {canManage(role) && (
           <>
+            <button className="btn secondary" disabled={pending} onClick={() => void copyLast()}>
+              Copy last month
+            </button>
             <button className="btn secondary" onClick={() => setManageCats(true)}>
               Manage categories
             </button>
@@ -476,56 +598,75 @@ export function BudgetsPage({ hid, role, notify }: Props) {
           </>
         )}
       </PageHeader>
-      <Card>
-        <h2>Monthly allocations</h2>
-        {list.isPending ? (
-          <Skeleton />
-        ) : list.isError ? (
-          <ErrorState error={list.error} retry={() => void list.refetch()} />
-        ) : (
-          <>
-            <div className="grid stats stats-3">
-              {(
-                [
-                  ['Allocated', list.data.totals.allocated],
-                  ['Spent', list.data.totals.spent],
-                  ['Remaining', list.data.totals.remaining],
-                ] as const
-              ).map(([name, value]) => (
-                <div key={name}>
-                  <div className="stathead">{name}</div>
-                  <div className="amount">{kes(value)}</div>
-                </div>
-              ))}
+      {list.isPending ? (
+        <Skeleton />
+      ) : list.isError ? (
+        <ErrorState error={list.error} retry={() => void list.refetch()} />
+      ) : (
+        <>
+          <div className="kpis three">
+            <KpiCard label="Allocated" value={money(list.data.totals.allocated)} icon="wallet" />
+            <KpiCard label="Spent" value={money(list.data.totals.spent)} icon="swap" tone="amber" />
+            <KpiCard
+              label="Remaining"
+              value={money(list.data.totals.remaining)}
+              icon="coins"
+              tone={list.data.totals.remaining.startsWith('-') ? 'red' : 'green'}
+            />
+          </div>
+          <Card>
+            <div className="cardhead">
+              <h2>{formatMonth(month)}</h2>
+              <label className="check">
+                <input
+                  type="checkbox"
+                  checked={byUse}
+                  onChange={(e) => setByUse(e.target.checked)}
+                />
+                Sort by % used
+              </label>
             </div>
-            {list.data.items.length === 0 ? (
-              <EmptyState>No budgets for this month yet.</EmptyState>
+            {items.length === 0 ? (
+              <EmptyState icon="wallet" title="No budgets for this month yet.">
+                Add one, or copy last month’s allocations.
+              </EmptyState>
             ) : (
-              list.data.items.map((b) => (
+              items.map((b) => (
                 <div className="progressrow" key={b.id}>
                   <div className="progressmeta">
-                    <strong>{b.categoryName}</strong>
-                    <span>
-                      {kes(b.spent)} of {kes(b.allocated)} · {b.percentUsed}%
+                    <span className="person">
+                      <CategoryTile name={b.categoryName} />
+                      <strong>{b.categoryName}</strong>
+                      {b.over && <Pill tone="red">Over budget</Pill>}
+                    </span>
+                    <span className="actions">
+                      <span>
+                        {money(b.spent)} of {money(b.allocated)} · {b.percentUsed}%
+                      </span>
+                      {canManage(role) && (
+                        <>
+                          <IconButton label="Edit" icon="edit" onClick={() => setEditing(b)} />
+                          <IconButton
+                            label="Delete"
+                            icon="trash"
+                            danger
+                            onClick={() => setDeleting(b)}
+                          />
+                        </>
+                      )}
                     </span>
                   </div>
-                  <ProgressBar value={b.percentUsed} label={`${b.categoryName} budget used`} />
-                  {canManage(role) && (
-                    <div className="modalactions">
-                      <button className="btn secondary small" onClick={() => setEditing(b)}>
-                        Edit
-                      </button>
-                      <button className="btn danger small" onClick={() => setDeleting(b)}>
-                        Delete
-                      </button>
-                    </div>
-                  )}
+                  <ProgressBar
+                    value={b.percentUsed}
+                    tone={budgetTone(Number(b.percentUsed), b.over)}
+                    label={`${b.categoryName} budget used`}
+                  />
                 </div>
               ))
             )}
-          </>
-        )}
-      </Card>
+          </Card>
+        </>
+      )}
       {editing !== false && (
         <BudgetForm
           hid={hid}
@@ -536,8 +677,9 @@ export function BudgetsPage({ hid, role, notify }: Props) {
         />
       )}
       {deleting && (
-        <ConfirmDialog
+        <DeleteDialog
           title="Delete budget"
+          description={`Remove the ${deleting.categoryName} budget for this month? Transactions are kept.`}
           onClose={() => setDeleting(null)}
           onConfirm={() => void remove()}
           pending={pending}
@@ -617,7 +759,7 @@ function BudgetForm({
               </select>
             )}
           </FormField>
-          <FormField label="Allocated (KES)" error={fields.allocated}>
+          <FormField label={`Allocated (${currencyCode()})`} error={fields.allocated}>
             {(id, err) => (
               <input
                 id={id}

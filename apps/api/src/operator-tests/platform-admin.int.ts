@@ -414,6 +414,78 @@ test('payment retry only schedules matching-provider evidence checks and cannot 
   }
 });
 
+test('currency changes need a recent password, are audited and reach customers', async () => {
+  const b = await login();
+  const save = (currency: string) =>
+    b.call('POST', '/admin/settings', { csrf: true, body: { currency } });
+  assert.equal((await save('EUR')).status, 400);
+  assert.equal((await save('USD')).status, 200);
+  const user = await registered();
+  assert.equal((await user.b.call('GET', '/users/me')).body.currency, 'USD');
+  assert.equal((await save('KES')).body.currency, 'KES');
+  assert.ok(
+    await ctx.db.auditEvent.count({
+      where: { action: 'admin.settings.update', outcome: 'success' },
+    }),
+  );
+  ctx.clock.advanceMinutes(6);
+  assert.equal((await save('USD')).body.code, 'reauthentication_required');
+});
+
+test('the activity feed names finance events without amounts or descriptions', async () => {
+  const b = await login(),
+    user = await registered();
+  await ctx.db.auditEvent.create({
+    data: {
+      action: 'transaction.create',
+      outcome: 'success',
+      actorUserId: user.userId,
+      householdId: user.householdId,
+      metadata: { amount: 'PRIVATE_AMOUNT', description: 'PRIVATE_DESCRIPTION' },
+    },
+  });
+  const all = await b.call('GET', `/admin/users/${user.userId}/activity`);
+  assert.equal(all.status, 200);
+  assert.ok(!JSON.stringify(all.body).includes('PRIVATE_'));
+  const finance = await b.call('GET', `/admin/users/${user.userId}/activity?kind=finance`);
+  assert.deepEqual(
+    finance.body.items.map((e: { title: string }) => e.title),
+    ['Added a transaction'],
+  );
+  assert.equal((await b.call('GET', `/admin/users/${randomUUID()}/activity`)).status, 404);
+  assert.equal((await user.b.call('GET', `/admin/users/${user.userId}/activity`)).status, 401);
+});
+
+test('timed suspension records its end, one session can be revoked and reset can be forced', async () => {
+  const b = await login(),
+    user = await registered();
+  const send = (body: Record<string, unknown>) =>
+    b.call('POST', `/admin/users/${user.userId}/actions`, {
+      csrf: true,
+      body: { reason: 'Integration fixture operation', ...body },
+    });
+  const session = await ctx.db.refreshSession.findFirstOrThrow({
+    where: { userId: user.userId, revokedAt: null, rotatedAt: null },
+  });
+  assert.equal((await send({ action: 'revoke_session', sessionId: session.id })).status, 202);
+  assert.equal((await user.b.call('GET', '/users/me')).status, 401);
+
+  assert.equal((await send({ action: 'suspend', duration: '24h', notify: true })).status, 202);
+  const suspended = await ctx.db.user.findUniqueOrThrow({ where: { id: user.userId } });
+  assert.equal(
+    suspended.suspendedUntil?.toISOString(),
+    new Date(ctx.clock.now().getTime() + 86_400_000).toISOString(),
+  );
+  assert.equal(await ctx.outboxCount({ type: 'email.account_suspended' }), 1);
+  assert.equal((await send({ action: 'reactivate' })).status, 202);
+
+  assert.equal((await send({ action: 'revoke_sessions', requireReset: true })).status, 202);
+  const login2 = await ctx
+    .browser()
+    .call('POST', '/auth/login', { body: { email: user.email, password: PASSWORD } });
+  assert.equal(login2.body.code, 'password_reset_required');
+});
+
 test('founder credential limit is enforced without weakening the shared auth policy', async () => {
   const b = ctx.browser();
   for (let i = 0; i < 5; i++)

@@ -1,3 +1,4 @@
+import { formatDate } from '../format';
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
@@ -158,8 +159,8 @@ export function BillingPage({ hid, status }: { hid: string; status: BillingStatu
         <p>
           State: <strong>{status.entitlement?.status ?? 'unavailable'}</strong>
         </p>
-        <p>Trial ends: {status.entitlement?.trialEndsAt?.slice(0, 10) ?? '—'}</p>
-        <p>Paid through: {status.entitlement?.currentPeriodEnd?.slice(0, 10) ?? '—'}</p>
+        <p>Trial ends: {formatDate(status.entitlement?.trialEndsAt)}</p>
+        <p>Paid through: {formatDate(status.entitlement?.currentPeriodEnd)}</p>
         {status.entitlement?.status === 'past_due' && (
           <p>Read only during the 3 day grace period.</p>
         )}
@@ -285,7 +286,7 @@ export function BillingPage({ hid, status }: { hid: string; status: BillingStatu
           {status.entitlement?.currentPeriodEnd && (
             <Card>
               <h2>Cancellation</h2>
-              <p>Paid access continues until {status.entitlement.currentPeriodEnd.slice(0, 10)}.</p>
+              <p>Paid access continues until {formatDate(status.entitlement.currentPeriodEnd)}.</p>
               <button
                 className="btn secondary"
                 disabled={busy}
@@ -310,7 +311,7 @@ export function BillingPage({ hid, status }: { hid: string; status: BillingStatu
                   {i.planCode} · {kes(i.amount)}
                 </strong>
                 <p>
-                  {i.status} · {i.createdAt.slice(0, 10)}
+                  {i.status} · {formatDate(i.createdAt)}
                 </p>
                 {i.attempts.map((a) => (
                   <p key={a.id}>

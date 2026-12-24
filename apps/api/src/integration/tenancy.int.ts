@@ -69,6 +69,21 @@ describe('tenant isolation (horizontal privilege / IDOR)', () => {
     const inv = await ctx.db.invitation.findUniqueOrThrow({ where: { id: bInvite.body.id } });
     assert.equal(inv.revokedAt, null);
 
+    // Photos follow the same boundary: own household only.
+    const photo = `data:image/jpeg;base64,${Buffer.from([0xff, 0xd8, 0xff, 1]).toString('base64')}`;
+    assert.equal(
+      (await b.b.call('PUT', '/users/me/avatar', { body: { dataUrl: photo } })).status,
+      204,
+    );
+    const bOwner = await ctx.db.householdMember.findFirstOrThrow({
+      where: { userId: b.userId, householdId: b.householdId! },
+    });
+    assert.equal((await a.b.call('GET', `/household/members/${bOwner.id}/avatar`)).status, 404);
+    assert.equal(
+      (await b.b.call('GET', `/household/members/${bOwner.id}/avatar`)).body.dataUrl,
+      photo,
+    );
+
     // Cannot switch into a household one does not belong to.
     assert.equal((await a.b.call('POST', `/households/${b.householdId}/switch`)).status, 404);
     assert.equal((await a.b.call('GET', '/household')).body.id, a.householdId);

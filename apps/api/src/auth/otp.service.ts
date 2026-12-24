@@ -137,11 +137,10 @@ export class OtpService {
   }
 
   /**
-   * Atomic verification. Every wrong guess consumes an attempt (max 5, then the code is dead);
-   * a correct code is consumed with a conditional update so concurrent/replayed use fails.
-   * All failures are indistinguishable to the caller.
+   * Counts one attempt and compares the code. Every wrong guess consumes an attempt (max 5, then
+   * the code is dead). All failures are indistinguishable to the caller.
    */
-  async verify(
+  private async attempt(
     challengeId: string,
     code: string,
     purposes: OtpPurpose[],
@@ -173,16 +172,36 @@ export class OtpService {
       }
       return null;
     }
-    const consumed = await this.prisma.db.otpCode.updateMany({
-      where: { id: challengeId, consumedAt: null, revokedAt: null },
-      data: { consumedAt: now },
-    });
-    if (consumed.count !== 1) return null;
     return {
       userId: row.user_id,
       purpose: row.purpose,
       destination: row.destination,
       deviceHash: row.device_hash,
     };
+  }
+
+  /** A correct code is consumed with a conditional update so concurrent/replayed use fails. */
+  async verify(
+    challengeId: string,
+    code: string,
+    purposes: OtpPurpose[],
+  ): Promise<VerifiedOtp | null> {
+    const match = await this.attempt(challengeId, code, purposes);
+    if (!match) return null;
+    const consumed = await this.prisma.db.otpCode.updateMany({
+      where: { id: challengeId, consumedAt: null, revokedAt: null },
+      data: { consumedAt: this.clock.now() },
+    });
+    return consumed.count === 1 ? match : null;
+  }
+
+  /** Checks a code without using it up: a correct guess gives its attempt back. */
+  async check(challengeId: string, code: string, purposes: OtpPurpose[]): Promise<boolean> {
+    if (!(await this.attempt(challengeId, code, purposes))) return false;
+    await this.prisma.db.otpCode.updateMany({
+      where: { id: challengeId, consumedAt: null, revokedAt: null, attempts: { gt: 0 } },
+      data: { attempts: { decrement: 1 } },
+    });
+    return true;
   }
 }

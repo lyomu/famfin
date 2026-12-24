@@ -59,6 +59,29 @@ export class AuthService {
     }
   }
 
+  private assertMaySignIn(user: {
+    status: string;
+    suspendedUntil: Date | null;
+    passwordResetRequiredAt: Date | null;
+  }): void {
+    if (user.status !== 'active') {
+      throw new ApiError(
+        403,
+        'account_suspended',
+        user.suspendedUntil
+          ? `This account is suspended until ${user.suspendedUntil.toISOString()}.`
+          : 'This account is suspended. Contact support.',
+      );
+    }
+    if (user.passwordResetRequiredAt) {
+      throw new ApiError(
+        403,
+        'password_reset_required',
+        'Reset your password to continue. Use "Forgot password?".',
+      );
+    }
+  }
+
   async signup(dto: SignupDto, meta: RequestMeta): Promise<{ challengeId: string }> {
     this.checkPasswordPolicy(dto.password, dto.email);
     const now = this.clock.now();
@@ -188,7 +211,7 @@ export class AuthService {
     }
     const now = this.clock.now();
     const user = await this.prisma.db.user.findUnique({ where: { id: verified.userId } });
-    if (!user || user.status !== 'active') {
+    if (!user || user.status !== 'active' || user.passwordResetRequiredAt) {
       throw new ApiError(422, 'otp_invalid', 'The code is invalid or has expired.');
     }
     if (verified.purpose === 'signup') {
@@ -249,10 +272,11 @@ export class AuthService {
     if (!accountOk) throw new ApiError(429, 'rate_limited', 'Too many attempts. Try again later.');
 
     const user = await this.prisma.db.user.findUnique({ where: { email: dto.email } });
-    const passwordOk =
-      user && user.status === 'active'
-        ? await this.crypto.verifyPassword(user.passwordHash, dto.password)
-        : (await this.crypto.verifyAgainstDummy(dto.password), false);
+    // Unknown email and wrong password are reported separately (approved 2026-12-24, docs/01).
+    // The dummy verification keeps the two paths close in timing.
+    const passwordOk = user
+      ? await this.crypto.verifyPassword(user.passwordHash, dto.password)
+      : (await this.crypto.verifyAgainstDummy(dto.password), false);
     if (!user || !passwordOk) {
       await this.audit.record({
         action: 'auth.login_failed',
@@ -261,8 +285,12 @@ export class AuthService {
         requestId: meta.requestId,
         metadata: {},
       });
-      throw new ApiError(401, 'invalid_credentials', 'Email or password is incorrect.');
+      if (!user)
+        throw new ApiError(401, 'email_not_found', 'No account was found with this email.');
+      throw new ApiError(401, 'wrong_password', 'The password is incorrect.');
     }
+    // Account state is only revealed to someone who knows the password.
+    this.assertMaySignIn(user);
 
     if (!this.env.EMAIL_OTP_REQUIRED) {
       // Codes are switched off. The device is not registered, so it is challenged once they are back on.
@@ -372,6 +400,12 @@ export class AuthService {
     return { challengeId };
   }
 
+  /** Lets the reset form confirm the code before asking for a new password. */
+  async verifyResetCode(dto: VerifyOtpDto): Promise<void> {
+    if (!(await this.otp.check(dto.challengeId, dto.code, ['password_reset'])))
+      throw new ApiError(422, 'otp_invalid', 'The code is invalid or has expired.');
+  }
+
   async resetPassword(dto: ResetPasswordDto, meta: RequestMeta): Promise<void> {
     const verified = await this.otp.verify(dto.challengeId, dto.code, ['password_reset']);
     if (!verified) {
@@ -381,7 +415,10 @@ export class AuthService {
     if (!user) throw new ApiError(422, 'otp_invalid', 'The code is invalid or has expired.');
     this.checkPasswordPolicy(dto.newPassword, user.email);
     const passwordHash = await this.crypto.hashPassword(dto.newPassword);
-    await this.prisma.db.user.update({ where: { id: user.id }, data: { passwordHash } });
+    await this.prisma.db.user.update({
+      where: { id: user.id },
+      data: { passwordHash, passwordResetRequiredAt: null },
+    });
     await this.sessions.revokeAllForUser(user.id, undefined, 'password_reset');
     await this.prisma.db.adminSession.updateMany({
       where: { userId: user.id, revokedAt: null },

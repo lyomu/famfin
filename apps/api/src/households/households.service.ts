@@ -16,6 +16,7 @@ import type {
   PatchMemberDto,
   TransferOwnershipDto,
 } from './dto.js';
+import { avatarDataUrl } from '../users/avatar.js';
 
 export const INVITE_TTL_DAYS = 7;
 
@@ -112,7 +113,9 @@ export class HouseholdsService {
   async members(ctx: Ctx) {
     const rows = await this.prisma.db.householdMember.findMany({
       where: { householdId: ctx.householdId, status: 'active' },
-      include: { user: { select: { fullName: true, email: true } } },
+      include: {
+        user: { select: { fullName: true, email: true, avatar: { select: { updatedAt: true } } } },
+      },
       orderBy: { joinedAt: 'asc' },
     });
     const seeEmail = ctx.role === 'owner' || ctx.role === 'administrator';
@@ -126,7 +129,19 @@ export class HouseholdsService {
       role: m.role,
       monthlyContribution: m.monthlyContribution.toFixed(2),
       joinedAt: m.joinedAt.toISOString(),
+      avatarUpdatedAt: m.user.avatar?.updatedAt.toISOString() ?? null,
     }));
+  }
+
+  /** Scoped to an active member of the caller's household; any other id is a 404. */
+  async memberAvatar(ctx: Ctx, memberId: string) {
+    const member = await this.prisma.db.householdMember.findFirst({
+      where: { id: memberId, householdId: ctx.householdId, status: 'active' },
+      select: { user: { select: { avatar: true } } },
+    });
+    if (!member) throw new ApiError(404, 'not_found', 'Member not found.');
+    const avatar = member.user.avatar;
+    return { dataUrl: avatar ? avatarDataUrl(avatar) : null };
   }
 
   async invitations(ctx: Ctx) {

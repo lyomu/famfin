@@ -17,15 +17,28 @@ import {
   PageHeader,
   Card,
   ConfirmDialog,
+  DeleteDialog,
+  KpiCard,
+  OverflowMenu,
+  ProgressBar,
   EmptyState,
   ErrorState,
   FormField,
-  kes,
+  money,
   Modal,
   Pill,
   Skeleton,
   todayNairobi,
 } from '../components/ui';
+import {
+  cents,
+  currencyCode,
+  daysUntil,
+  formatDate,
+  fromCents,
+  percent,
+  relativeDue,
+} from '../format';
 import { canManage, invalidateFinance, methodOptions, operationKey } from './finance-shared';
 type Props = { hid: string; role: string; notify: (s: string) => void };
 export function DebtsPage({ hid, role, notify }: Props) {
@@ -71,79 +84,114 @@ export function DebtsPage({ hid, role, notify }: Props) {
           </button>
         )}
       </PageHeader>
-      <Card>
-        <div className="cardhead">
-          <h2>Outstanding obligations</h2>
-          {list.data && <Pill tone="amber">{kes(list.data.totals.outstanding)} outstanding</Pill>}
-        </div>
-        {list.isPending ? (
-          <Skeleton />
-        ) : list.isError ? (
-          <ErrorState error={list.error} retry={() => void list.refetch()} />
-        ) : list.data.items.length === 0 ? (
-          <EmptyState>No loans or debts yet.</EmptyState>
-        ) : (
-          <div className="tablewrap">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Loan / provider</th>
-                  <th>Original amount</th>
-                  <th>Balance</th>
-                  <th>Monthly payment</th>
-                  <th>Due date</th>
-                  <th>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {list.data.items.map((d) => (
-                  <tr key={d.id}>
-                    <td>
-                      <strong>{d.name}</strong>{' '}
-                      {d.status === 'paid_off' && <Pill tone="green">Paid off</Pill>}{' '}
-                      {d.archived && <Pill tone="amber">Archived</Pill>}
-                    </td>
-                    <td>{kes(d.original)}</td>
-                    <td>{kes(d.balance)}</td>
-                    <td>{kes(d.monthlyPayment)}</td>
-                    <td>{d.dueDate}</td>
-                    <td>
-                      <button className="btn secondary small" onClick={() => setHistory(d)}>
-                        History
-                      </button>{' '}
-                      {canManage(role) && (
-                        <>
-                          <button className="btn secondary small" onClick={() => setEdit(d)}>
-                            Edit
-                          </button>{' '}
-                          <button
-                            className="btn secondary small"
-                            onClick={() =>
-                              void patchDebt(d.id, { archived: !d.archived })
-                                .then(() => invalidateFinance(qc))
-                                .catch((e) => notify(errorText(e)))
-                            }
-                          >
-                            {d.archived ? 'Restore' : 'Archive'}
-                          </button>{' '}
-                          {!d.archived && d.status === 'active' && (
-                            <button className="btn green small" onClick={() => setPay(d)}>
-                              Record repayment
-                            </button>
-                          )}{' '}
-                          <button className="btn danger small" onClick={() => setRemove(d)}>
-                            Delete
-                          </button>
-                        </>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      {list.isPending ? (
+        <Skeleton />
+      ) : list.isError ? (
+        <ErrorState error={list.error} retry={() => void list.refetch()} />
+      ) : list.data.items.length === 0 ? (
+        <Card>
+          <EmptyState icon="card">No loans or debts yet.</EmptyState>
+        </Card>
+      ) : (
+        <>
+          <div className="kpis">
+            <KpiCard
+              label="Outstanding"
+              value={money(list.data.totals.outstanding)}
+              icon="card"
+              tone="amber"
+            />
+            <KpiCard
+              label="Monthly payments"
+              value={money(list.data.totals.monthlyObligations)}
+              icon="calendar"
+            />
+            <KpiCard
+              label="Repaid"
+              value={money(list.data.totals.repaid)}
+              icon="check"
+              tone="green"
+            />
+            <KpiCard
+              label="Overdue"
+              value={list.data.totals.overdueCount}
+              detail={
+                list.data.totals.nextDue
+                  ? `Next due ${formatDate(list.data.totals.nextDue)}`
+                  : 'Nothing upcoming'
+              }
+              icon="alert"
+              tone={list.data.totals.overdueCount ? 'red' : 'green'}
+            />
           </div>
-        )}
-      </Card>
+          <div className="grid twocol">
+            {list.data.items.map((d) => {
+              const repaid = percent(fromCents(cents(d.original) - cents(d.balance)), d.original);
+              const days = daysUntil(d.dueDate, todayNairobi());
+              return (
+                <Card key={d.id}>
+                  <div className="goalhead">
+                    <strong>{d.name}</strong>
+                    <span className="actions">
+                      {d.status === 'paid_off' ? (
+                        <Pill tone="green">Paid off</Pill>
+                      ) : (
+                        <Pill tone={days < 0 ? 'red' : days <= 7 ? 'amber' : 'green'}>
+                          {days < 0 ? 'Overdue' : days <= 7 ? 'Due soon' : 'On track'}
+                        </Pill>
+                      )}
+                      {d.archived && <Pill tone="grey">Archived</Pill>}
+                      {canManage(role) && (
+                        <OverflowMenu
+                          label={`More actions for ${d.name}`}
+                          items={[
+                            {
+                              label: d.archived ? 'Restore' : 'Archive',
+                              onClick: () =>
+                                void patchDebt(d.id, { archived: !d.archived })
+                                  .then(() => invalidateFinance(qc))
+                                  .catch((e) => notify(errorText(e))),
+                            },
+                            { label: 'Delete', danger: true, onClick: () => setRemove(d) },
+                          ]}
+                        />
+                      )}
+                    </span>
+                  </div>
+                  <div className="progressmeta">
+                    <span>
+                      <span className="amount">{money(d.balance)}</span> left of {money(d.original)}
+                    </span>
+                    <span>{repaid}% repaid</span>
+                  </div>
+                  <ProgressBar value={repaid} tone="green" thick label={`${d.name} repaid`} />
+                  <p className="sub">
+                    {money(d.monthlyPayment)} a month · due {formatDate(d.dueDate)}
+                    {d.status === 'active' && ` · ${relativeDue(d.dueDate, todayNairobi())}`}
+                  </p>
+                  <div className="toolbarleft">
+                    <button className="btn secondary small" onClick={() => setHistory(d)}>
+                      History
+                    </button>
+                    {canManage(role) && (
+                      <>
+                        <button className="btn secondary small" onClick={() => setEdit(d)}>
+                          Edit
+                        </button>
+                        {!d.archived && d.status === 'active' && (
+                          <button className="btn small" onClick={() => setPay(d)}>
+                            Record repayment
+                          </button>
+                        )}
+                      </>
+                    )}
+                  </div>
+                </Card>
+              );
+            })}
+          </div>
+        </>
+      )}
       {edit !== false && (
         <DebtForm initial={edit} close={() => setEdit(false)} notify={notify} qc={qc} />
       )}
@@ -161,7 +209,7 @@ export function DebtsPage({ hid, role, notify }: Props) {
         />
       )}
       {remove && (
-        <ConfirmDialog
+        <DeleteDialog
           title="Delete debt"
           description="Debts with repayment history must be archived instead."
           onClose={() => setRemove(null)}
@@ -238,7 +286,7 @@ function DebtForm({
               />
             )}
           </FormField>
-          <FormField label="Original amount (KES)" error={fields.original}>
+          <FormField label={`Original amount (${currencyCode()})`} error={fields.original}>
             {(id, desc) => (
               <input
                 id={id}
@@ -251,7 +299,7 @@ function DebtForm({
               />
             )}
           </FormField>
-          <FormField label="Opening balance (KES)" error={fields.balance}>
+          <FormField label={`Opening balance (${currencyCode()})`} error={fields.balance}>
             {(id, desc) => (
               <input
                 id={id}
@@ -264,7 +312,7 @@ function DebtForm({
               />
             )}
           </FormField>
-          <FormField label="Monthly payment (KES)" error={fields.monthlyPayment}>
+          <FormField label={`Monthly payment (${currencyCode()})`} error={fields.monthlyPayment}>
             {(id, desc) => (
               <input
                 id={id}
@@ -356,7 +404,7 @@ function RepaymentForm({
       </p>
       <form onSubmit={(e) => void submit(e)}>
         <div className="formgrid">
-          <FormField label="Amount (KES)" error={fields.amount}>
+          <FormField label={`Amount (${currencyCode()})`} error={fields.amount}>
             {(id, desc) => (
               <input
                 id={id}
@@ -487,9 +535,9 @@ function RepaymentHistory({
         list.data.items.map((entry) => (
           <div className="settingsrow" key={entry.id}>
             <div>
-              <strong>{kes(entry.amount)}</strong>
+              <strong>{money(entry.amount)}</strong>
               <div className="sub">
-                {entry.date} · {entry.categoryName} · {entry.actor.name}
+                {formatDate(entry.date)} · {entry.categoryName} · {entry.actor.name}
               </div>
               {entry.reversed && <Pill tone="amber">Reversed</Pill>}
             </div>
@@ -510,7 +558,7 @@ function RepaymentHistory({
       {selected && (
         <ConfirmDialog
           title="Reverse repayment"
-          description={`Reverse ${kes(selected.amount)}? The linked expense will be removed from totals.`}
+          description={`Reverse ${money(selected.amount)}? The linked expense will be removed from totals.`}
           reason={reason}
           onReasonChange={setReason}
           onClose={() => setSelected(null)}

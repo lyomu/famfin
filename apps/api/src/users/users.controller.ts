@@ -9,6 +9,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Req,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
@@ -25,6 +26,7 @@ import type { AppRequest } from '../common/request.js';
 import type { Clock } from '../common/clock.js';
 import { HouseholdsService } from '../households/households.service.js';
 import { IdParam } from '../households/dto.js';
+import { AvatarDto, avatarDataUrl, parseAvatar } from './avatar.js';
 
 function auth(req: AppRequest) {
   if (!req.auth) throw new ApiError(401, 'unauthenticated', 'Authentication required.');
@@ -71,15 +73,67 @@ export class UsersController {
   @Get()
   async me(@Req() req: AppRequest) {
     const a = auth(req);
-    const user = await this.prisma.db.user.findUniqueOrThrow({ where: { id: a.userId } });
+    const user = await this.prisma.db.user.findUniqueOrThrow({
+      where: { id: a.userId },
+      include: { avatar: { select: { updatedAt: true } } },
+    });
+    const settings = await this.prisma.db.platformSettings.findUnique({ where: { id: 1 } });
     return {
       id: user.id,
       email: user.email,
       fullName: user.fullName,
       emailVerifiedAt: user.emailVerifiedAt?.toISOString() ?? null,
       activeHouseholdId: a.activeHouseholdId,
+      currency: settings?.currency ?? 'KES',
+      avatarUpdatedAt: user.avatar?.updatedAt.toISOString() ?? null,
       households: await this.households.listMine(a.userId, a.activeHouseholdId),
     };
+  }
+
+  @Get('avatar')
+  @Header('Cache-Control', 'private, no-store')
+  async avatar(@Req() req: AppRequest) {
+    const row = await this.prisma.db.userAvatar.findUnique({ where: { userId: auth(req).userId } });
+    return { dataUrl: row ? avatarDataUrl(row) : null };
+  }
+
+  @Put('avatar')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Set your profile photo (visible to members of your households)' })
+  async setAvatar(@Body() dto: AvatarDto, @Req() req: AppRequest) {
+    const a = auth(req);
+    const image = { ...parseAvatar(dto.dataUrl), updatedAt: this.clock.now() };
+    await this.prisma.db.$transaction(async (tx) => {
+      await tx.userAvatar.upsert({
+        where: { userId: a.userId },
+        create: { userId: a.userId, ...image },
+        update: image,
+      });
+      await this.audit.record(
+        {
+          action: 'user.profile_update',
+          outcome: 'success',
+          actorUserId: a.userId,
+          requestId: req.id,
+          metadata: { fields: 'avatar' },
+        },
+        tx,
+      );
+    });
+  }
+
+  @Delete('avatar')
+  @HttpCode(204)
+  async removeAvatar(@Req() req: AppRequest) {
+    const a = auth(req);
+    await this.prisma.db.userAvatar.deleteMany({ where: { userId: a.userId } });
+    await this.audit.record({
+      action: 'user.profile_update',
+      outcome: 'success',
+      actorUserId: a.userId,
+      requestId: req.id,
+      metadata: { fields: 'avatar' },
+    });
   }
 
   @Get('sessions')
@@ -125,6 +179,7 @@ export class UsersController {
       },
       orderBy: { joinedAt: 'asc' },
     });
+    const avatar = await this.prisma.db.userAvatar.findUnique({ where: { userId: a.userId } });
     await this.audit.record({
       action: 'user.export',
       outcome: 'success',
@@ -136,6 +191,7 @@ export class UsersController {
       schemaVersion: 1,
       generatedAt: this.clock.now().toISOString(),
       profile: user,
+      photo: avatar ? avatarDataUrl(avatar) : null,
       memberships: memberships.map((m) => ({
         ...m,
         monthlyContribution: m.monthlyContribution.toFixed(2),

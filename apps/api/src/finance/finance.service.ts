@@ -472,6 +472,56 @@ export class FinanceService {
       },
     };
   }
+  /**
+   * D07: copy last month's allocations into `periodMonth`. Categories that already have a budget
+   * there, and archived categories, are left alone. All or nothing.
+   */
+  async copyPreviousBudgets(ctx: FinanceCtx, periodMonth: string) {
+    const target = calendarDate(periodMonth, true, 'periodMonth');
+    const previous = new Date(target);
+    previous.setUTCMonth(previous.getUTCMonth() - 1);
+    return this.prisma.db.$transaction(async (tx) => {
+      const [source, existing] = await Promise.all([
+        tx.budget.findMany({
+          where: {
+            householdId: ctx.householdId,
+            periodMonth: previous,
+            category: { archivedAt: null },
+          },
+        }),
+        tx.budget.findMany({
+          where: { householdId: ctx.householdId, periodMonth: target },
+          select: { categoryId: true },
+        }),
+      ]);
+      const have = new Set(existing.map((b) => b.categoryId));
+      const missingRows = source.filter((b) => !have.has(b.categoryId));
+      const created = await tx.budget.createMany({
+        data: missingRows.map((b) => ({
+          householdId: ctx.householdId,
+          categoryId: b.categoryId,
+          periodMonth: target,
+          allocated: b.allocated,
+          createdByUserId: ctx.userId,
+        })),
+        skipDuplicates: true,
+      });
+      if (created.count)
+        await this.audit.record(
+          {
+            action: 'budget.create',
+            outcome: 'success',
+            actorUserId: ctx.userId,
+            householdId: ctx.householdId,
+            targetType: 'budget',
+            requestId: ctx.requestId,
+            metadata: { copiedFrom: dateString(previous), count: created.count },
+          },
+          tx,
+        );
+      return { copied: created.count, skipped: source.length - created.count };
+    });
+  }
   async budget(ctx: FinanceCtx, id: string) {
     const row = await this.prisma.db.budget.findFirst({
       where: { id, householdId: ctx.householdId },

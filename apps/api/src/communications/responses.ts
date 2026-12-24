@@ -2,6 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 export class TicketSummaryResponse {
   @ApiProperty() id!: string;
   @ApiProperty() subject!: string;
+  @ApiProperty({ type: String, nullable: true }) category!: string | null;
   @ApiProperty({ enum: ['open', 'awaiting_customer', 'resolved'] }) status!: string;
   @ApiProperty() createdAt!: Date;
   @ApiProperty() updatedAt!: Date;
@@ -27,6 +28,7 @@ export class TicketPageResponse {
 export class ThreadResponse {
   @ApiProperty() id!: string;
   @ApiProperty() subject!: string;
+  @ApiProperty({ type: String, nullable: true }) category!: string | null;
   @ApiProperty({ enum: ['open', 'awaiting_customer', 'resolved'] }) status!: string;
   @ApiProperty({ type: MessagePageResponse }) messages!: MessagePageResponse;
 }

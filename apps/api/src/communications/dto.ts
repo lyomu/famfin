@@ -13,6 +13,7 @@ import {
 } from 'class-validator';
 import { PageQuery } from '../common/finance-operations.js';
 const trim = ({ value }: { value: unknown }) => (typeof value === 'string' ? value.trim() : value);
+export const TICKET_CATEGORIES = ['account', 'billing', 'transactions', 'household', 'other'];
 export class RecordId {
   @ApiProperty() @IsUUID() id!: string;
 }
@@ -21,6 +22,10 @@ export class MessageDto {
 }
 export class TicketDto extends MessageDto {
   @ApiProperty({ maxLength: 160 }) @Transform(trim) @IsString() @Length(1, 160) subject!: string;
+  @ApiPropertyOptional({ enum: TICKET_CATEGORIES })
+  @IsOptional()
+  @IsIn(TICKET_CATEGORIES)
+  category?: string;
 }
 export class TicketQuery extends PageQuery {
   @ApiPropertyOptional({ enum: ['open', 'awaiting_customer', 'resolved'] })

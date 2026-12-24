@@ -17,3 +17,8 @@ Document `.env.example` with placeholders: DATABASE_URL, REDIS_URL, JWT_ACCESS_S
 
 ## Privacy and launch gate
 Document data inventory, processing purpose, data retention and deletion, export/account rights, processor/vendor list, privacy notice, consent for discretionary messages, incident response and access review. Obtain Kenya-specific privacy/legal review and verify applicable obligations before launch; this is a technical checklist, not legal advice. Do not assume a domain/hosting provider is already owned or contracted. No platform admin exposure of household finances by default; any support tooling is separate scope, least privilege and audited. Verify approved decisions, real provider sandbox receipts, verified callback trust, backup restore, security tests, accessibility and monitoring before enabling production. No security checklist guarantees immunity to attacks.
+
+## UI redesign security notes (2026-12-24)
+- Specific login errors (decision UI-2) allow account discovery. Per-IP and per-account limits are the mitigation; per-IP limits need the real client address at the deployment edge.
+- Photo uploads are checked on the server for type signature and size, served only to the owner or members of the active household, and included in own-data export.
+- The worker reactivates timed suspensions every minute and audits `system.users.reactivate`. The suspension email never includes the founder's reason.

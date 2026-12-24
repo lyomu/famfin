@@ -31,3 +31,22 @@ export const submitDataRequest = (type: 'erasure' | 'export') =>
     method: 'POST',
     body: JSON.stringify({ type }),
   });
+
+export const setAvatar = (dataUrl: string) =>
+  request<void>('/users/me/avatar', { method: 'PUT', body: JSON.stringify({ dataUrl }) });
+export const removeAvatar = () => request<void>('/users/me/avatar', { method: 'DELETE' });
+
+export type Session = {
+  id: string;
+  lastRefreshedAt: string;
+  userAgent: string | null;
+  current: boolean;
+};
+export const sessions = () => request<Session[]>('/users/me/sessions');
+export const revokeSession = (id: string) =>
+  request<void>(`/users/me/sessions/${id}`, { method: 'DELETE' });
+export const changePassword = (currentPassword: string, newPassword: string) =>
+  request<void>('/users/me/password/change', {
+    method: 'POST',
+    body: JSON.stringify({ currentPassword, newPassword }),
+  });

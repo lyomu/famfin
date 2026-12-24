@@ -344,7 +344,7 @@ describe('login and new-device step-up', () => {
       body: { email, password: 'wrong password!!' },
     });
     assert.equal(bad.status, 401);
-    assert.equal(bad.body.code, 'invalid_credentials');
+    assert.equal(bad.body.code, 'wrong_password');
     assert.equal(fresh.cookies.has('famfin_rt'), false);
 
     // New device: password ok → otp_required, no session yet.
@@ -531,6 +531,41 @@ describe('password reset and change', () => {
       (await b.call('POST', '/auth/login', { body: { email, password: newPassword } })).body.status,
       'authenticated',
     );
+  });
+
+  test('checking a reset code counts wrong guesses and does not use up a correct code', async () => {
+    const { email } = await registerUser(ctx);
+    const forgot = await ctx.browser().call('POST', '/auth/password/forgot', { body: { email } });
+    const challengeId = forgot.body.challengeId;
+    const code = await ctx.readOtp(challengeId);
+    const wrong = code === '000000' ? '111111' : '000000';
+    const verify = async (value: string) =>
+      (
+        await ctx.browser().call('POST', '/auth/password/verify-code', {
+          body: { challengeId, code: value },
+        })
+      ).status;
+
+    for (let i = 0; i < 4; i++) assert.equal(await verify(wrong), 422);
+    assert.equal(await verify(code), 204);
+    assert.equal(await verify(code), 204, 'a correct check does not spend an attempt');
+    assert.equal(await verify(wrong), 422);
+    assert.equal(await verify(code), 422, 'the fifth wrong guess kills the code');
+  });
+
+  test('login names an unknown email, a suspension and a required reset', async () => {
+    const { email, userId } = await registerUser(ctx);
+    const login = (address: string) =>
+      ctx.browser().call('POST', '/auth/login', { body: { email: address, password: PASSWORD } });
+
+    assert.equal((await login(uniqueEmail())).body.code, 'email_not_found');
+    await ctx.db.user.update({ where: { id: userId }, data: { status: 'disabled' } });
+    assert.equal((await login(email)).body.code, 'account_suspended');
+    await ctx.db.user.update({
+      where: { id: userId },
+      data: { status: 'active', passwordResetRequiredAt: new Date() },
+    });
+    assert.equal((await login(email)).body.code, 'password_reset_required');
   });
 
   test('a login code cannot be used to reset a password (purpose binding)', async () => {

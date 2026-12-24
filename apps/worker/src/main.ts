@@ -9,6 +9,7 @@ import { handleSystemJob, SYSTEM_QUEUE } from './system-queue.js';
 import { sweepBills, sweepBudgets, sweepTrials, systemWorkerClock } from './notifications.js';
 import { sweepRetention } from './retention.js';
 import { sweepCampaigns } from './campaigns.js';
+import { sweepSuspensions } from './suspensions.js';
 
 const OUTBOX_QUEUE = 'outbox';
 const POLL_MS = 2000;
@@ -41,6 +42,11 @@ await systemQueue.upsertJobScheduler(
   'announcement-campaigns',
   { every: 10000 },
   { name: 'announcement-campaigns', data: {} },
+);
+await systemQueue.upsertJobScheduler(
+  'suspension-expiry',
+  { every: 60000 },
+  { name: 'suspension-expiry', data: {} },
 );
 await systemQueue.upsertJobScheduler(
   'trial-daily',
@@ -78,6 +84,7 @@ const systemWorker = new Worker(
   async (job) => {
     if (job.name === 'announcement-campaigns')
       return sweepCampaigns(prisma, new Date(), env.NODE_ENV === 'production');
+    if (job.name === 'suspension-expiry') return sweepSuspensions(prisma, systemWorkerClock);
     if (job.name === 'trial-daily') return sweepTrials(prisma, systemWorkerClock);
     if (job.name === 'bill-daily') return sweepBills(prisma, systemWorkerClock);
     if (job.name === 'budget-daily') return sweepBudgets(prisma, systemWorkerClock);

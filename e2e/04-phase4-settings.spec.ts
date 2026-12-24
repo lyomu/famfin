@@ -43,7 +43,7 @@ test.describe('Phase 4 settings', () => {
     // Household rename (owner)
     await page.getByLabel('Household name').fill('Wanjiru home');
     await page.getByRole('button', { name: 'Save household' }).click();
-    await expect(page.getByText('Wanjiru home').first()).toBeVisible();
+    await expect(page.locator('#household-switch')).toContainText('Wanjiru home');
 
     // D10 personal data export: downloads JSON, authenticated, no native dialog
     const [download] = await Promise.all([

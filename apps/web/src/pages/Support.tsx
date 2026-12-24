@@ -7,9 +7,20 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Page, TicketSummary, TicketThread } from '@famfin/contracts';
 import { request, errorText } from '../api/client';
 import { adminRequest } from '../admin/client';
-import { PageHeader, Card, EmptyState, ErrorState, FormField, Skeleton } from '../components/ui';
-import '../styles/communications.css';
+import { formatDateTime } from '../format';
+import {
+  PageHeader,
+  Card,
+  EmptyState,
+  ErrorState,
+  FormField,
+  Pill,
+  Skeleton,
+} from '../components/ui';
 
+const CATEGORIES = ['account', 'billing', 'transactions', 'household', 'other'] as const;
+const statusTone = (s: string) =>
+  s === 'resolved' ? 'green' : s === 'awaiting_customer' ? 'amber' : '';
 const statusLabel = (s: string) =>
   ({ open: 'Open', awaiting_customer: 'Awaiting customer', resolved: 'Resolved' })[s] ?? s;
 export function Pagination({
@@ -56,7 +67,8 @@ export function SupportPage({ founder = false }: { founder?: boolean }) {
   const [filter, setFilter] = useState(''),
     [creating, setCreating] = useState(false);
   const [subject, setSubject] = useState(''),
-    [body, setBody] = useState('');
+    [body, setBody] = useState(''),
+    [category, setCategory] = useState('');
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [success, setSuccess] = useState('');
@@ -104,6 +116,7 @@ export function SupportPage({ founder = false }: { founder?: boolean }) {
         const result = await call<{ id: string }>('', {
           subject: subject.trim(),
           body: body.trim(),
+          ...(category ? { category } : {}),
         });
         open(result.id);
         setSubject('');
@@ -135,7 +148,7 @@ export function SupportPage({ founder = false }: { founder?: boolean }) {
       <PageHeader
         label={founder ? 'Platform workspace' : 'Preferences'}
         title="Support"
-        description={`Private conversations between you and ${founder ? 'each customer' : 'the FamFin founder'}. Please leave out passwords, verification codes and sensitive financial details.`}
+        description={`Private conversations between you and ${founder ? 'each customer' : 'the FamFin founder'}.`}
       >
         {!ticket && !creating && (
           <select
@@ -168,8 +181,11 @@ export function SupportPage({ founder = false }: { founder?: boolean }) {
           </button>
         )}
       </PageHeader>
+      <p className="notice warn">
+        Please leave out passwords, verification codes and sensitive financial details.
+      </p>
       {error && (
-        <p role="alert" className="notice">
+        <p role="alert" className="notice danger">
           {error}
         </p>
       )}
@@ -186,9 +202,14 @@ export function SupportPage({ founder = false }: { founder?: boolean }) {
           ) : (
             <>
               <Card>
-                <div className="toolbar">
+                <div className="cardhead">
                   <h2>{thread.data.subject}</h2>
-                  <span className="pill">{statusLabel(thread.data.status)}</span>
+                  <span className="actions">
+                    {thread.data.category && <Pill tone="grey">{thread.data.category}</Pill>}
+                    <Pill tone={statusTone(thread.data.status)}>
+                      {statusLabel(thread.data.status)}
+                    </Pill>
+                  </span>
                 </div>
                 <ol className="support-thread" aria-label="Conversation messages">
                   {thread.data.messages.items.map((m) => (
@@ -197,11 +218,7 @@ export function SupportPage({ founder = false }: { founder?: boolean }) {
                         <strong>
                           {m.authorKind === 'founder' ? 'FamFin founder' : 'Customer'}
                         </strong>
-                        <time dateTime={m.createdAt}>
-                          {new Date(m.createdAt).toLocaleString('en-KE', {
-                            timeZone: 'Africa/Nairobi',
-                          })}
-                        </time>
+                        <time dateTime={m.createdAt}>{formatDateTime(m.createdAt)}</time>
                       </div>
                       <p className="communication-text">{m.body}</p>
                     </li>
@@ -270,6 +287,18 @@ export function SupportPage({ founder = false }: { founder?: boolean }) {
                 />
               )}
             </FormField>
+            <FormField label="Category (optional)">
+              {(id) => (
+                <select id={id} value={category} onChange={(e) => setCategory(e.target.value)}>
+                  <option value="">Choose a category</option>
+                  {CATEGORIES.map((c) => (
+                    <option key={c} value={c}>
+                      {c[0]!.toUpperCase() + c.slice(1)}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </FormField>
             <FormField label="Message">
               {(id) => (
                 <textarea
@@ -310,7 +339,7 @@ export function SupportPage({ founder = false }: { founder?: boolean }) {
             <>
               {list.data.items.length ? (
                 <div className="tablewrap">
-                  <table className="table">
+                  <table className="table stacked">
                     <thead>
                       <tr>
                         <th>Subject</th>
@@ -321,24 +350,29 @@ export function SupportPage({ founder = false }: { founder?: boolean }) {
                     <tbody>
                       {list.data.items.map((t) => (
                         <tr key={t.id}>
-                          <td>
-                            <button className="btn secondary small" onClick={() => open(t.id)}>
+                          <td data-label="Subject">
+                            <button className="text-button" onClick={() => open(t.id)}>
                               {t.subject}
                             </button>
+                            {t.category && (
+                              <div>
+                                <Pill tone="grey">{t.category}</Pill>
+                              </div>
+                            )}
                           </td>
-                          <td>{statusLabel(t.status)}</td>
-                          <td>
-                            {new Date(t.updatedAt).toLocaleString('en-KE', {
-                              timeZone: 'Africa/Nairobi',
-                            })}
+                          <td data-label="Status">
+                            <Pill tone={statusTone(t.status)}>{statusLabel(t.status)}</Pill>
                           </td>
+                          <td data-label="Updated">{formatDateTime(t.updatedAt)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </div>
               ) : (
-                <EmptyState>No support tickets yet.</EmptyState>
+                <EmptyState icon="lifebuoy" title="No support tickets yet.">
+                  {founder ? 'Customer messages appear here.' : 'Start one if you need help.'}
+                </EmptyState>
               )}
               <Pagination page={page} total={list.data.total} change={setPage} />
             </>

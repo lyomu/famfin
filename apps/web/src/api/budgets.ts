@@ -24,3 +24,8 @@ export const createBudget = (body: {
 export const patchBudget = (id: string, allocated: string) =>
   request<Budget>(`/budgets/${id}`, { method: 'PATCH', body: JSON.stringify({ allocated }) });
 export const deleteBudget = (id: string) => request<void>(`/budgets/${id}`, { method: 'DELETE' });
+export const copyPreviousBudgets = (periodMonth: string) =>
+  request<{ copied: number; skipped: number }>('/budgets/copy-previous', {
+    method: 'POST',
+    body: JSON.stringify({ periodMonth }),
+  });

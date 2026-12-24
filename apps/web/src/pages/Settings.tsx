@@ -11,7 +11,11 @@ import {
   submitDataRequest,
 } from '../api/settings';
 import type { Preferences } from '../api/settings';
-import { ErrorState, PageHeader, Skeleton } from '../components/ui';
+import { Avatar, ErrorState, PageHeader, Skeleton } from '../components/ui';
+import { PhotoCropper } from '../components/photo';
+import { SecurityCard } from './SettingsSecurity';
+import { myAvatar } from '../api/households';
+import { removeAvatar, setAvatar } from '../api/settings';
 
 export function SettingsPage({
   hid,
@@ -23,7 +27,7 @@ export function SettingsPage({
 }: {
   hid: string;
   role: string;
-  user: { fullName: string; email: string };
+  user: { id: string; fullName: string; email: string; avatarUpdatedAt: string | null };
   signout: () => void;
   householdName: string;
   canRename: boolean;
@@ -39,7 +43,8 @@ export function SettingsPage({
   });
   const [name, setName] = useState(user.fullName);
   const [houseName, setHouseName] = useState(householdName);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(false),
+    [picked, setPicked] = useState<File | null>(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [fields, setFields] = useState<Record<string, string>>({});
@@ -118,12 +123,11 @@ export function SettingsPage({
     }, 'Your erasure request has been recorded for review.');
   }
   const pendingErasure = requests.data?.some((r) => r.type === 'erasure' && r.status === 'pending');
-  const initials = user.fullName
-    .split(/\s+/)
-    .map((part) => part[0])
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
+  const photo = user.avatarUpdatedAt
+    ? { key: ['me', user.id, user.avatarUpdatedAt], load: myAvatar }
+    : null;
+  const dirtyName = name.trim() !== user.fullName;
+  const dirtyHouse = !!home.data && houseName.trim() !== home.data.name;
   return (
     <div className="settings-page">
       <PageHeader
@@ -132,7 +136,7 @@ export function SettingsPage({
         description="Manage your profile, household, notifications and data."
       />
       {message && (
-        <p role="status" aria-live="polite" className="notice">
+        <p role="status" aria-live="polite" className="notice success">
           {message}
         </p>
       )}
@@ -141,22 +145,46 @@ export function SettingsPage({
           {error}
         </p>
       )}
-      <section className="settings-section" aria-labelledby="profile-title">
-        <div className="settings-intro">
-          <h2 id="profile-title">Profile</h2>
-          <p>How your name appears to other members of your household.</p>
-        </div>
-        <form className="card settings-card" onSubmit={saveProfile}>
-          <div className="settings-body">
-            <div className="settings-person">
-              <span className="settings-avatar" aria-hidden="true">
-                {initials}
-              </span>
-              <div>
-                <strong>{user.fullName}</strong>
-                <span>{user.email}</span>
-              </div>
+      <section className="card" aria-labelledby="profile-title">
+        <h2 id="profile-title">Profile</h2>
+        <p className="settings-intro">How you appear to other members of your household.</p>
+        <div className="photo-row">
+          <Avatar name={user.fullName} photo={photo} large />
+          <div>
+            <strong>{user.fullName}</strong>
+            <div className="sub">{user.email}</div>
+            <div className="toolbarleft">
+              <label className="btn secondary small">
+                Choose photo
+                <input
+                  type="file"
+                  className="sr-only"
+                  accept="image/jpeg,image/png"
+                  onChange={(e) => {
+                    setPicked(e.target.files?.[0] ?? null);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+              {photo && (
+                <button
+                  type="button"
+                  className="text-button"
+                  onClick={() =>
+                    void run(async () => {
+                      await removeAvatar();
+                      await qc.invalidateQueries({ queryKey: ['me'] });
+                    }, 'Photo removed.')
+                  }
+                >
+                  Remove photo
+                </button>
+              )}
             </div>
+          </div>
+        </div>
+        <form onSubmit={saveProfile}>
+          <div>
             <div className="formgrid">
               <div className="field">
                 <label htmlFor="settings-name">Full name</label>
@@ -181,7 +209,8 @@ export function SettingsPage({
               </div>
             </div>
           </div>
-          <div className="settings-footer">
+          <div className={dirtyName ? 'savebar' : 'settings-footer'}>
+            {dirtyName && <span>Unsaved changes</span>}
             <button className="btn" disabled={busy}>
               Save profile
             </button>
@@ -189,13 +218,11 @@ export function SettingsPage({
         </form>
       </section>
       {hid && (
-        <section className="settings-section" aria-labelledby="household-settings-title">
-          <div className="settings-intro">
-            <h2 id="household-settings-title">Household</h2>
-            <p>The name everyone in this household sees.</p>
-          </div>
+        <section className="card" aria-labelledby="household-settings-title">
+          <h2 id="household-settings-title">Household</h2>
+          <p className="settings-intro">The name everyone in this household sees.</p>
           {!canRename || (role !== 'owner' && role !== 'administrator') ? (
-            <div className="card settings-card">
+            <div>
               <div className="settings-item">
                 <div>
                   <strong>{householdName}</strong>
@@ -211,7 +238,7 @@ export function SettingsPage({
           ) : home.isError ? (
             <ErrorState error={home.error} retry={() => void home.refetch()} />
           ) : (
-            <form className="card settings-card" onSubmit={saveHousehold}>
+            <form onSubmit={saveHousehold}>
               <div className="settings-body">
                 <div className="field">
                   <label htmlFor="settings-household">Household name</label>
@@ -231,7 +258,8 @@ export function SettingsPage({
                   )}
                 </div>
               </div>
-              <div className="settings-footer">
+              <div className={dirtyHouse ? 'savebar' : 'settings-footer'}>
+                {dirtyHouse && <span>Unsaved changes</span>}
                 <button className="btn" disabled={busy}>
                   Save household
                 </button>
@@ -240,14 +268,12 @@ export function SettingsPage({
           )}
         </section>
       )}
-      <section className="settings-section" aria-labelledby="notifications-title">
-        <div className="settings-intro">
-          <h2 id="notifications-title">Notifications</h2>
-          <p>Choose which emails FamFin sends you.</p>
-        </div>
-        <div className="card settings-card">
+      <section className="card" aria-labelledby="notifications-title">
+        <h2 id="notifications-title">Notifications</h2>
+        <p className="settings-intro">Choose which emails FamFin sends you.</p>
+        <div>
           {pref.isPending ? (
-            <div className="settings-body">
+            <div>
               <Skeleton />
             </div>
           ) : pref.isError ? (
@@ -302,12 +328,10 @@ export function SettingsPage({
           )}
         </div>
       </section>
-      <section className="settings-section" aria-labelledby="privacy-title">
-        <div className="settings-intro">
-          <h2 id="privacy-title">Privacy &amp; data</h2>
-          <p>Take a copy of your data, or ask for it to be erased.</p>
-        </div>
-        <div className="card settings-card">
+      <section className="card" aria-labelledby="privacy-title">
+        <h2 id="privacy-title">Privacy &amp; data</h2>
+        <p className="settings-intro">Take a copy of your data, or ask for it to be erased.</p>
+        <div>
           <div className="settings-item stack">
             <div>
               <strong>Export your data</strong>
@@ -320,40 +344,48 @@ export function SettingsPage({
               Download my data
             </button>
           </div>
-          <div className="settings-item stack">
-            <div>
-              <strong>Erase your account data</strong>
-              <p>
-                This is recorded for review, not performed automatically. Someone will follow up
-                before anything is deleted.
-              </p>
-              {pendingErasure && <p>Your erasure request is pending review.</p>}
-            </div>
-            {!pendingErasure && (
-              <button className="btn danger" disabled={busy} onClick={() => void requestErasure()}>
-                Request account erasure
-              </button>
-            )}
-          </div>
         </div>
       </section>
-      <section className="settings-section" aria-labelledby="session-title">
-        <div className="settings-intro">
-          <h2 id="session-title">Session</h2>
-          <p>Your sign-in on this browser.</p>
-        </div>
-        <div className="card settings-card">
-          <div className="settings-item stack">
-            <div>
-              <strong>This device</strong>
-              <p>You will need your password to sign in again.</p>
-            </div>
-            <button className="btn secondary" onClick={signout}>
-              Sign out of this device
+      <SecurityCard notify={setMessage} />
+      <section className="card danger-zone" aria-labelledby="danger-title">
+        <h2 id="danger-title">Danger zone</h2>
+        <div className="settings-item stack">
+          <div>
+            <strong>Erase your account data</strong>
+            <p>
+              This is recorded for review, not performed automatically. Someone will follow up
+              before anything is deleted.
+            </p>
+            {pendingErasure && <p>Your erasure request is pending review.</p>}
+          </div>
+          {!pendingErasure && (
+            <button className="btn danger" disabled={busy} onClick={() => void requestErasure()}>
+              Request account erasure
             </button>
+          )}
+        </div>
+        <div className="settings-item">
+          <div>
+            <strong>This device</strong>
+            <small>You will need your password to sign in again.</small>
           </div>
+          <button className="btn danger-outline" onClick={signout}>
+            Sign out of this device
+          </button>
         </div>
       </section>
+      {picked && (
+        <PhotoCropper
+          file={picked}
+          onClose={() => setPicked(null)}
+          onSave={async (dataUrl) => {
+            await setAvatar(dataUrl);
+            await qc.invalidateQueries({ queryKey: ['me'] });
+            setPicked(null);
+            setMessage('Photo saved.');
+          }}
+        />
+      )}
     </div>
   );
 }

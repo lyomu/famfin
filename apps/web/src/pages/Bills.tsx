@@ -17,15 +17,18 @@ import {
   PageHeader,
   Card,
   ConfirmDialog,
+  DeleteDialog,
+  OverflowMenu,
   EmptyState,
   ErrorState,
   FormField,
-  kes,
+  money,
   Modal,
   Pill,
   Skeleton,
   todayNairobi,
 } from '../components/ui';
+import { currencyCode, formatDate, relativeDue } from '../format';
 import { canManage, invalidateFinance, methodOptions, operationKey } from './finance-shared';
 type Props = { hid: string; role: string; notify: (s: string) => void };
 export function BillsPage({ hid, role, notify }: Props) {
@@ -121,12 +124,12 @@ export function BillsPage({ hid, role, notify }: Props) {
           <EmptyState>No bills match this view.</EmptyState>
         ) : (
           <div className="tablewrap">
-            <table className="table">
+            <table className="table stacked">
               <thead>
                 <tr>
                   <th>Bill</th>
                   <th>Category</th>
-                  <th>Amount</th>
+                  <th className="num">Amount</th>
                   <th>Due date</th>
                   <th>Status</th>
                   <th>Action</th>
@@ -135,13 +138,22 @@ export function BillsPage({ hid, role, notify }: Props) {
               <tbody>
                 {list.data.items.map((b) => (
                   <tr key={b.id}>
-                    <td>
-                      <strong>{b.name}</strong> {b.archived && <Pill tone="amber">Archived</Pill>}
+                    <td data-label="Bill">
+                      <strong>{b.name}</strong> {b.archived && <Pill tone="grey">Archived</Pill>}
                     </td>
-                    <td>{b.categoryName}</td>
-                    <td>{kes(b.amount)}</td>
-                    <td>{b.dueDate}</td>
-                    <td>
+                    <td data-label="Category">{b.categoryName}</td>
+                    <td data-label="Amount" className="num">
+                      {money(b.amount)}
+                    </td>
+                    <td data-label="Due date">
+                      {formatDate(b.dueDate)}
+                      {b.status !== 'paid' && (
+                        <div className={b.status === 'overdue' ? 'negative' : 'neutral'}>
+                          {relativeDue(b.dueDate, todayNairobi())}
+                        </div>
+                      )}
+                    </td>
+                    <td data-label="Status">
                       <Pill
                         tone={
                           b.status === 'paid' ? 'green' : b.status === 'overdue' ? 'red' : 'amber'
@@ -150,39 +162,46 @@ export function BillsPage({ hid, role, notify }: Props) {
                         {b.status}
                       </Pill>
                     </td>
-                    <td>
-                      <button className="btn secondary small" onClick={() => setHistory(b)}>
-                        History
-                      </button>{' '}
-                      {canManage(role) && (
-                        <>
-                          <button className="btn secondary small" onClick={() => setEdit(b)}>
-                            Edit
-                          </button>{' '}
-                          <button className="btn secondary small" onClick={() => void archive(b)}>
-                            {b.archived ? 'Restore' : 'Archive'}
-                          </button>{' '}
-                          {!b.archived && b.status !== 'paid' && (
-                            <button className="btn green small" onClick={() => setPay(b)}>
-                              Mark paid
-                            </button>
-                          )}{' '}
-                          {b.status === 'paid' && (
-                            <button
-                              className="btn danger small"
-                              onClick={() => {
-                                setReverse(b);
-                                setReverseKey(operationKey());
-                              }}
-                            >
-                              Reverse payment
-                            </button>
-                          )}{' '}
-                          <button className="btn danger small" onClick={() => setRemove(b)}>
-                            Delete
+                    <td data-label="Action">
+                      <div className="actions">
+                        {canManage(role) && !b.archived && b.status !== 'paid' && (
+                          <button className="btn small" onClick={() => setPay(b)}>
+                            Mark paid
                           </button>
-                        </>
-                      )}
+                        )}
+                        <button className="btn secondary small" onClick={() => setHistory(b)}>
+                          History
+                        </button>
+                        {canManage(role) && (
+                          <>
+                            <button className="btn secondary small" onClick={() => setEdit(b)}>
+                              Edit
+                            </button>
+                            <OverflowMenu
+                              label={`More actions for ${b.name}`}
+                              items={[
+                                ...(b.status === 'paid'
+                                  ? [
+                                      {
+                                        label: 'Reverse payment',
+                                        danger: true,
+                                        onClick: () => {
+                                          setReverse(b);
+                                          setReverseKey(operationKey());
+                                        },
+                                      },
+                                    ]
+                                  : []),
+                                {
+                                  label: b.archived ? 'Restore' : 'Archive',
+                                  onClick: () => void archive(b),
+                                },
+                                { label: 'Delete', danger: true, onClick: () => setRemove(b) },
+                              ]}
+                            />
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -197,7 +216,7 @@ export function BillsPage({ hid, role, notify }: Props) {
       {pay && <PayForm bill={pay} close={() => setPay(null)} notify={notify} qc={qc} />}
       {history && <PaymentHistory bill={history} hid={hid} close={() => setHistory(null)} />}
       {remove && (
-        <ConfirmDialog
+        <DeleteDialog
           title="Delete bill"
           description="Bills with payment history must be archived instead."
           onClose={() => setRemove(null)}
@@ -299,7 +318,7 @@ function BillForm({
               </select>
             )}
           </FormField>
-          <FormField label="Amount (KES)" error={fields.amount}>
+          <FormField label={`Amount (${currencyCode()})`} error={fields.amount}>
             {(id, desc) => (
               <input
                 id={id}
@@ -385,7 +404,7 @@ function PayForm({
   return (
     <Modal title={`Mark ${bill.name} paid`} onClose={close}>
       <p className="notice">
-        This records a {kes(bill.amount)} expense in Transactions. FamFin does not send a payment.
+        This records a {money(bill.amount)} expense in Transactions. FamFin does not send a payment.
       </p>
       <form onSubmit={(e) => void submit(e)}>
         <FormField label="Method" error={fields.method}>
@@ -450,9 +469,9 @@ function PaymentHistory({ bill, hid, close }: { bill: Bill; hid: string; close: 
         list.data.items.map((p: Payment) => (
           <div className="settingsrow" key={p.id}>
             <div>
-              <strong>{kes(p.amount)}</strong>
+              <strong>{money(p.amount)}</strong>
               <div className="sub">
-                {p.paidDate} · {p.method} · {p.actor.name}
+                {formatDate(p.paidDate)} · {p.method} · {p.actor.name}
               </div>
             </div>
             {p.reversed && <Pill tone="amber">Reversed</Pill>}

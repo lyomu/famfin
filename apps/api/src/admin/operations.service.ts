@@ -2,17 +2,29 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { Env } from '@famfin/config';
 import { Prisma } from '@famfin/db';
 import type {
+  AdminActivityKind,
+  AdminActivityPage,
   AdminCell,
   AdminDetail,
   AdminOverview,
   AdminResource,
   AdminTable,
+  DisplayCurrency,
+  PlatformSettingsView,
 } from '@famfin/contracts';
 import { CLOCK, ENV } from '../config/env.token.js';
 import type { Clock } from '../common/clock.js';
 import { PrismaService } from '../common/prisma.service.js';
 import { RedisService } from '../common/redis.service.js';
 import { AuditService } from '../common/audit.service.js';
+import { OutboxService } from '../common/outbox.service.js';
+import {
+  activityEvent,
+  activityFilter,
+  describeDevice,
+  nairobiDate,
+  nairobiDayStart,
+} from './activity.js';
 import { ApiError } from '../common/errors.js';
 import { pageLimit } from '../common/finance-operations.js';
 import { effectiveStatus } from '../entitlement/entitlement.js';
@@ -28,6 +40,8 @@ const errorCode = (value: string | null) =>
   value && /^[\w:.-]{1,80}$/.test(value) ? value : value ? 'delivery_error' : null;
 const uuid = /^[0-9a-f]{8}-[0-9a-f-]{27}$/i;
 const contains = (value: string) => ({ contains: value, mode: 'insensitive' as const });
+const DAY = 86_400_000;
+const SUSPENSION_DAYS: Record<string, number> = { '24h': 1, '7d': 7, '30d': 30 };
 
 @Injectable()
 export class AdminOperationsService {
@@ -38,6 +52,7 @@ export class AdminOperationsService {
     @Inject(HealthService) private readonly health: HealthService,
     @Inject(CLOCK) private readonly clock: Clock,
     @Inject(ENV) private readonly env: Env,
+    @Inject(OutboxService) private readonly outbox: OutboxService,
   ) {}
 
   async overview(): Promise<AdminOverview> {
@@ -74,7 +89,59 @@ export class AdminOperationsService {
             ELSE 'expired' END ELSE status::text END AS state FROM subscriptions
       ) s GROUP BY state ORDER BY state`,
     ]);
+    const week = nairobiDayStart(now, 6),
+      last30 = new Date(now.getTime() - 30 * DAY),
+      previous30 = new Date(now.getTime() - 60 * DAY);
+    const [newUserRows, newHouseholdRows, payments, attempts, pendingEmails, oldestEmail] =
+      await Promise.all([
+        db.user.findMany({ where: { createdAt: { gte: week } }, select: { createdAt: true } }),
+        db.household.findMany({ where: { createdAt: { gte: week } }, select: { createdAt: true } }),
+        db.paymentAttempt.findMany({
+          where: { status: 'succeeded', completedAt: { gte: previous30 } },
+          select: { completedAt: true, invoice: { select: { amount: true } } },
+        }),
+        db.paymentAttempt.groupBy({
+          by: ['status'],
+          where: { completedAt: { gte: last30 } },
+          _count: { _all: true },
+        }),
+        db.outboxEvent.count({ where: { status: 'pending' } }),
+        db.outboxEvent.findFirst({
+          where: { status: 'pending' },
+          orderBy: { createdAt: 'asc' },
+          select: { createdAt: true },
+        }),
+      ]);
+    // Running total at the end of each of the last 7 days, oldest first.
+    const trend = (total: number, rows: { createdAt: Date }[]) =>
+      Array.from({ length: 7 }, (_, i) => {
+        const end = nairobiDayStart(now, 5 - i);
+        return total - rows.filter((r) => r.createdAt >= end).length;
+      });
+    const zero = new Prisma.Decimal(0);
+    const sum = (rows: typeof payments) =>
+      rows.reduce((total, r) => total.plus(r.invoice.amount), zero);
+    const byDay = new Map<string, Prisma.Decimal>();
+    for (const r of payments) {
+      const day = nairobiDate(r.completedAt!);
+      byDay.set(day, (byDay.get(day) ?? zero).plus(r.invoice.amount));
+    }
+    const completed = attempts.reduce((n, a) => n + a._count._all, 0);
+    const succeeded = attempts.find((a) => a.status === 'succeeded')?._count._all ?? 0;
     return {
+      pendingEmails,
+      oldestPendingEmailAt: iso(oldestEmail?.createdAt ?? null),
+      newUsers: newUserRows.length,
+      newHouseholds: newHouseholdRows.length,
+      usersTrend: trend(users, newUserRows),
+      householdsTrend: trend(households, newHouseholdRows),
+      collectionsDaily: Array.from({ length: 30 }, (_, i) => {
+        const date = nairobiDate(nairobiDayStart(now, 29 - i));
+        return { date, amount: (byDay.get(date) ?? zero).toFixed(2) };
+      }),
+      collections30: sum(payments.filter((r) => r.completedAt! >= last30)).toFixed(2),
+      collectionsPrevious30: sum(payments.filter((r) => r.completedAt! < last30)).toFixed(2),
+      collectionRate: completed ? Math.round((succeeded / completed) * 100) : null,
       users,
       households,
       disabledUsers,
@@ -122,6 +189,9 @@ export class AdminOperationsService {
         const where: Prisma.UserWhereInput = {
           ...identity,
           ...(status ? { status } : {}),
+          ...(query.verified
+            ? { emailVerifiedAt: query.verified === 'true' ? { not: null } : null }
+            : {}),
           ...(!exact && q ? { OR: [{ email: contains(q) }, { fullName: contains(q) }] } : {}),
         };
         const [rows, total] = await Promise.all([
@@ -136,19 +206,34 @@ export class AdminOperationsService {
               status: true,
               emailVerifiedAt: true,
               createdAt: true,
+              suspendedUntil: true,
+              memberships: {
+                where: { status: 'active' },
+                orderBy: { joinedAt: 'asc' },
+                take: 1,
+                select: { household: { select: { name: true } } },
+              },
+              sessions: {
+                orderBy: { createdAt: 'desc' },
+                take: 1,
+                select: { createdAt: true },
+              },
             },
           }),
           db.user.count({ where }),
         ]);
         return this.table(
           'Users',
-          ['fullName', 'email', 'status', 'verified', 'createdAt'],
+          ['fullName', 'email', 'household', 'status', 'verified', 'lastActive', 'createdAt'],
           rows.map((r) => ({
             id: r.id,
             fullName: r.fullName,
             email: r.email,
             status: r.status,
             verified: !!r.emailVerifiedAt,
+            household: r.memberships[0]?.household.name ?? null,
+            lastActive: iso(r.sessions[0]?.createdAt ?? null),
+            suspendedUntil: iso(r.suspendedUntil),
             createdAt: iso(r.createdAt),
           })),
           total,
@@ -554,16 +639,47 @@ export class AdminOperationsService {
           where,
           take: 100,
           orderBy: { createdAt: 'desc' },
-          select: { id: true, createdAt: true, expiresAt: true },
+          select: { id: true, createdAt: true, expiresAt: true, userAgent: true },
         }),
         db.refreshSession.count({ where }),
       ]);
+      const [user, failedLogins, tickets, openTickets, subscription] = await Promise.all([
+        db.user.findUniqueOrThrow({
+          where: { id },
+          select: { suspensionReason: true, passwordResetRequiredAt: true },
+        }),
+        db.auditEvent.count({
+          where: {
+            actorUserId: id,
+            action: 'auth.login_failed',
+            occurredAt: { gte: new Date(now.getTime() - 30 * DAY) },
+          },
+        }),
+        db.supportTicket.count({ where: { userId: id } }),
+        db.supportTicket.count({ where: { userId: id, status: { not: 'closed' } } }),
+        db.subscription.findFirst({
+          where: { household: { members: { some: { userId: id, status: 'active' } } } },
+          orderBy: { createdAt: 'asc' },
+        }),
+      ]);
+      Object.assign(record, {
+        suspensionReason: user.suspensionReason,
+        passwordResetRequired: !!user.passwordResetRequiredAt,
+        failedLogins30d: failedLogins,
+        tickets,
+        openTickets,
+        plan: subscription?.planCode ?? null,
+        subscriptionStatus: subscription ? effectiveStatus(subscription, now) : null,
+        trialEndsAt: iso(subscription?.trialEndsAt ?? null),
+        currentPeriodEnd: iso(subscription?.currentPeriodEnd ?? null),
+      });
       related.push(
         this.table(
           'Customer sessions (first 100)',
-          ['createdAt', 'expiresAt'],
+          ['browser', 'system', 'createdAt', 'expiresAt'],
           sessions.map((r) => ({
             id: r.id,
+            ...describeDevice(r.userAgent),
             createdAt: iso(r.createdAt),
             expiresAt: iso(r.expiresAt),
           })),
@@ -731,7 +847,7 @@ export class AdminOperationsService {
       let changed = 0;
       if (
         resource === 'users' &&
-        ['suspend', 'reactivate', 'revoke_sessions'].includes(dto.action)
+        ['suspend', 'reactivate', 'revoke_sessions', 'revoke_session'].includes(dto.action)
       ) {
         if (id === actor.userId)
           throw new ApiError(
@@ -740,12 +856,41 @@ export class AdminOperationsService {
             'Use the operator recovery procedure for your own account.',
           );
         if (!(await tx.user.findUnique({ where: { id }, select: { id: true } }))) throw notFound();
-        if (dto.action !== 'revoke_sessions')
+        if (dto.action === 'revoke_session') {
+          const session = await tx.refreshSession.findFirst({
+            where: { id: dto.sessionId ?? id, userId: id, revokedAt: null },
+            select: { familyId: true },
+          });
+          if (!session || !dto.sessionId) throw notFound();
+          await tx.refreshSession.updateMany({
+            where: { userId: id, familyId: session.familyId, revokedAt: null },
+            data: { revokedAt: now, revokedReason: 'operator_revoked' },
+          });
+        } else if (dto.action === 'suspend') {
+          const days = SUSPENSION_DAYS[dto.duration ?? ''];
+          const until = days ? new Date(now.getTime() + days * DAY) : null;
           await tx.user.update({
             where: { id },
-            data: { status: dto.action === 'suspend' ? 'disabled' : 'active' },
+            data: { status: 'disabled', suspendedUntil: until, suspensionReason: dto.reason },
           });
-        if (dto.action !== 'reactivate') {
+          // The reason is an internal note and is not emailed.
+          if (dto.notify)
+            await this.outbox.enqueueEmail(tx, {
+              template: 'account_suspended',
+              recipientUserId: id,
+              variables: { until: until?.toISOString() ?? '' },
+              dedupeKey: `account_suspended:${id}:${now.getTime()}`,
+              now,
+            });
+        } else if (dto.action === 'reactivate') {
+          await tx.user.update({
+            where: { id },
+            data: { status: 'active', suspendedUntil: null, suspensionReason: null },
+          });
+        } else if (dto.requireReset) {
+          await tx.user.update({ where: { id }, data: { passwordResetRequiredAt: now } });
+        }
+        if (dto.action === 'suspend' || dto.action === 'revoke_sessions') {
           await tx.refreshSession.updateMany({
             where: { userId: id, revokedAt: null },
             data: { revokedAt: now },
@@ -927,6 +1072,64 @@ export class AdminOperationsService {
       );
       return { id: row.id, status: 'active' };
     });
+  }
+
+  async activity(
+    userId: string,
+    query: { page?: string; limit?: string; kind?: AdminActivityKind },
+  ): Promise<AdminActivityPage> {
+    const { page, limit } = pageLimit(query.page, query.limit),
+      db = this.prisma.db;
+    if (!(await db.user.findUnique({ where: { id: userId }, select: { id: true } })))
+      throw notFound();
+    const where = activityFilter(userId, query.kind);
+    const [rows, total] = await Promise.all([
+      db.auditEvent.findMany({
+        where,
+        orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+        select: { id: true, action: true, outcome: true, occurredAt: true, metadata: true },
+      }),
+      db.auditEvent.count({ where }),
+    ]);
+    return { items: rows.map(activityEvent), page, limit, total };
+  }
+
+  async settings(): Promise<PlatformSettingsView> {
+    const row = await this.prisma.db.platformSettings.findUnique({
+      where: { id: 1 },
+      include: { editor: { select: { fullName: true } } },
+    });
+    return {
+      currency: (row?.currency ?? 'KES') as DisplayCurrency,
+      updatedAt: row?.updatedAt.toISOString() ?? new Date(0).toISOString(),
+      updatedBy: row?.editor?.fullName ?? null,
+    };
+  }
+
+  /** Display label only: no stored amount is converted and billing stays in KES. */
+  async updateSettings(currency: DisplayCurrency, actor: AdminActor, requestId?: string) {
+    const data = { currency, updatedBy: actor.userId, updatedAt: this.clock.now() };
+    await this.prisma.db.$transaction(async (tx) => {
+      await tx.platformSettings.upsert({
+        where: { id: 1 },
+        create: { id: 1, ...data },
+        update: data,
+      });
+      await this.audit.record(
+        {
+          action: 'admin.settings.update',
+          outcome: 'success',
+          actorUserId: actor.userId,
+          requestId,
+          targetType: 'settings',
+          metadata: { currency },
+        },
+        tx,
+      );
+    });
+    return this.settings();
   }
 
   async systemHealth() {

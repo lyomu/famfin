@@ -56,7 +56,26 @@ test('founder sign-in, navigation, corrective action and responsive themes', asy
         testCollections: '299.00',
         liveCollections: null,
         subscriptionStates: [{ status: 'trialing', count: 1 }],
+        pendingEmails: 0,
+        oldestPendingEmailAt: null,
+        newUsers: 1,
+        newHouseholds: 1,
+        usersTrend: [1, 1, 1, 1, 1, 2, 2],
+        householdsTrend: [0, 0, 1, 1, 1, 1, 1],
+        collectionsDaily: Array.from({ length: 30 }, (_, i) => ({
+          date: `2026-11-${String(i + 1).padStart(2, '0')}`,
+          amount: i === 29 ? '299.00' : '0.00',
+        })),
+        collections30: '299.00',
+        collectionsPrevious30: '0.00',
+        collectionRate: 100,
       };
+    else if (path === '/health')
+      data = {
+        dependencies: { postgres: { ok: true }, redis: { ok: true } },
+        worker: { status: 'healthy' },
+      };
+    else if (path === `/users/${user}/activity`) data = { items: [], page: 1, limit: 20, total: 0 };
     else if (path === '/users')
       data = {
         title: 'Users',
@@ -113,10 +132,12 @@ test('founder sign-in, navigation, corrective action and responsive themes', asy
   await page.getByRole('button', { name: 'View', exact: true }).click();
   await page.getByRole('button', { name: 'Suspend account' }).click();
   await page.getByLabel('Reason', { exact: true }).fill('UI fixture access review');
+  await expect(page.getByRole('button', { name: 'Confirm', exact: true })).toBeDisabled();
+  await page.getByLabel('Type SUSPEND to confirm').fill('SUSPEND');
   await page.getByLabel('Confirm your password').fill('isolated fixture password');
   await page.getByRole('button', { name: 'Confirm', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.getByRole('cell', { name: 'disabled', exact: true })).toBeVisible();
+  await expect(page.getByText('disabled', { exact: true })).toBeVisible();
   expect(customerRequests).toEqual([]);
   expect(errors).toEqual([]);
 });

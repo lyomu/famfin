@@ -82,6 +82,9 @@ export class PatchTransactionDto {
 export class BudgetQuery {
   @ApiPropertyOptional({ example: '2026-11-01' }) @IsOptional() @IsString() periodMonth?: string;
 }
+export class CopyBudgetsDto {
+  @ApiProperty({ example: '2026-11-01' }) @IsString() periodMonth!: string;
+}
 export class CreateBudgetDto {
   @ApiProperty({ format: 'uuid' }) @IsUUID() categoryId!: string;
   @ApiProperty({ example: '2026-11-01' }) @IsString() periodMonth!: string;

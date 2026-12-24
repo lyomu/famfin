@@ -1,4 +1,5 @@
 // Extends the existing founder console with its table, form and confirmation-dialog patterns.
+import { formatDateTime } from '../format';
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link } from 'react-router-dom';
@@ -251,16 +252,8 @@ export function AnnouncementsPage() {
                         <tr key={row.id}>
                           <td>{row.title}</td>
                           <td>{state(row)}</td>
-                          <td>
-                            {new Date(row.startsAt).toLocaleString('en-KE', {
-                              timeZone: 'Africa/Nairobi',
-                            })}
-                          </td>
-                          <td>
-                            {new Date(row.expiresAt).toLocaleString('en-KE', {
-                              timeZone: 'Africa/Nairobi',
-                            })}
-                          </td>
+                          <td>{formatDateTime(row.startsAt)}</td>
+                          <td>{formatDateTime(row.expiresAt)}</td>
                           <td>{row.emailEnabled ? 'In-app + opt-in email' : 'In-app'}</td>
                           <td>
                             <div className="toolbarleft">
@@ -342,15 +335,8 @@ export function AnnouncementsPage() {
             <p className="communication-text">{preview.announcement.body}</p>
           </div>
           <p>
-            Starts:{' '}
-            {new Date(preview.announcement.startsAt).toLocaleString('en-KE', {
-              timeZone: 'Africa/Nairobi',
-            })}
-            . Expires:{' '}
-            {new Date(preview.announcement.expiresAt).toLocaleString('en-KE', {
-              timeZone: 'Africa/Nairobi',
-            })}{' '}
-            (Nairobi).
+            Starts: {formatDateTime(preview.announcement.startsAt)}. Expires:{' '}
+            {formatDateTime(preview.announcement.expiresAt)} (Nairobi).
           </p>
           <p>
             {preview.announcement.emailEnabled

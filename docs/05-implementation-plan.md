@@ -17,6 +17,12 @@ Unit: money decimals, local date boundaries, month/year filters, state transitio
 
 ## Phase status log
 
+### UI redesign: customer app, founder console, phone layout (2026-12-24)
+- Scope and approvals: decisions UI-1 to UI-4 in `01-product-decisions.md`. Includes migration `20261224090000_ui_redesign` (additive; rollback notes in `02`).
+- Passed locally: typecheck, E2E typecheck, ESLint on `apps`, `packages`, `e2e`, `scripts`; unit tests (API 29, web 4, mail 9, config 9, worker 2); build; migration on an empty database with no drift; API integration 134/134; worker integration 37/37; founder API tests 24/24; browser tests 20/20 plus the real-server founder journey 1/1 (installed Edge).
+- Visual check: every customer and founder page at 390, 768 and 1440px, light and dark, with an automated overflow, contrast and minimum text size check (no findings after fixes).
+- Not done: screen-reader review, real phone hardware, load testing.
+
 ### Founder admin console — hosted CI results (2026-12-06)
 
 - Completed authorized commit/push: `b088211eb58d11290eabd4920cd0927a69bd664d` — `Add private support and announcements with isolated founder CI`, on `phase-6-hardening-deployment`. Preserved phase 2/3 work, approved formatting/advisory changes and CI wiring are committed. Remote push was a fast-forward; no PR, merge, deployment or real-founder setup.

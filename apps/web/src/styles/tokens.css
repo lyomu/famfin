@@ -1,0 +1,80 @@
+/* Semantic colour, type and spacing tokens (UI review 2026-12, docs/01). Pairs meet WCAG AA. */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+
+:root {
+  --bg: #f4f6f8;
+  --card: #fff;
+  --ink: #111827;
+  --muted: #4b5563;
+  --line: #e5e7eb;
+  --surface2: #f9fafb;
+  --field: #fff;
+  --bar: #e5e7eb;
+  --primary: #0b5fff;
+  --primary-hover: #0a52db;
+  --link: #0a52db;
+  --blue-bg: #dbeafe;
+  --blue-ink: #1e40af;
+  --green: #15803d;
+  --green-bg: #dcfce7;
+  --green-ink: #166534;
+  --amber: #b45309;
+  --amber-bg: #fef3c7;
+  --amber-ink: #92400e;
+  --red: #dc2626;
+  --red-solid: #c81e1e;
+  --red-bg: #fee2e2;
+  --red-ink: #991b1b;
+  --purple: #7c3aed;
+  --purple-bg: #ede9fe;
+  --purple-ink: #5b21b6;
+  --side: #0b4fd8;
+  --side-ink: #fff;
+  --side-active: #fff;
+  --side-active-ink: #0b4fd8;
+  --side-hover: rgb(255 255 255 / 14%);
+  --shadow: 0 1px 2px rgb(16 24 40 / 6%), 0 1px 3px rgb(16 24 40 / 8%);
+  --shadow-pop: 0 12px 32px rgb(16 24 40 / 18%);
+  --radius: 14px;
+  --navy: var(--primary);
+  color-scheme: light;
+}
+
+html[data-theme='dark'] {
+  --bg: #0b1220;
+  --card: #131c2e;
+  --ink: #f3f4f6;
+  --muted: #a8b3c5;
+  --line: #26324a;
+  --surface2: #182338;
+  --field: #0f182a;
+  --bar: #26324a;
+  --link: #8ab4ff;
+  --blue-bg: #12285a;
+  --blue-ink: #bfd4ff;
+  --green: #4ade80;
+  --green-bg: #0f2e1c;
+  --green-ink: #86efac;
+  --amber: #fbbf24;
+  --amber-bg: #3a2a0a;
+  --amber-ink: #fcd34d;
+  --red: #f87171;
+  --red-bg: #3b1515;
+  --red-ink: #fca5a5;
+  --purple: #a78bfa;
+  --purple-bg: #251c4d;
+  --purple-ink: #c4b5fd;
+  --side: #0a2a6e;
+  --side-active: #dbeafe;
+  --side-active-ink: #0a2a6e;
+  --shadow: 0 1px 3px rgb(0 0 0 / 40%);
+  --shadow-pop: 0 12px 32px rgb(0 0 0 / 55%);
+  color-scheme: dark;
+}
+
+/* The founder console uses an indigo sidebar so it is never mistaken for the customer app. */
+.admin-shell,
+.admin-login {
+  --side: #312e81;
+  --side-active-ink: #312e81;
+}

@@ -5,28 +5,24 @@ import { bills } from '../api/bills';
 import { budgets } from '../api/budgets';
 import { goals } from '../api/goals';
 import { summary } from '../api/reports';
-import type { Summary } from '../api/reports';
 import { transactions } from '../api/transactions';
 import {
   Card,
   EmptyState,
   ErrorState,
-  kes,
+  KpiCard,
+  money,
   ProgressBar,
   Skeleton,
   todayNairobi,
 } from '../components/ui';
+import { BarChart } from '../components/charts';
+import { CategoryTile } from '../components/category';
+import { cents, formatDate, percent, relativeDue } from '../format';
 import { Icon } from '../components/DesignIcon';
 import { TransactionForm } from '../pages';
+import { budgetTone } from '../components/budget';
 
-const cents = (amount: string) => {
-  const [whole = '0', fraction = ''] = amount.split('.');
-  return BigInt(whole) * 100n + BigInt(fraction.padEnd(2, '0'));
-};
-const percent = (amount: string, total: string) => {
-  const denominator = cents(total);
-  return denominator > 0n ? String((cents(amount) * 100n) / denominator) : '0';
-};
 const dateLabel = (date: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat('en-KE', { timeZone: 'Africa/Nairobi', ...options }).format(
     new Date(`${date}T12:00:00+03:00`),
@@ -53,65 +49,6 @@ function Heading({
         {action}
         <Icon name="arrow" size={14} />
       </Link>
-    </div>
-  );
-}
-
-function CashFlow({ monthly }: { monthly: Summary['monthly'] }) {
-  const maximum = monthly.reduce(
-    (max, row) => [max, cents(row.income), cents(row.expenses)].reduce((a, b) => (a > b ? a : b)),
-    0n,
-  );
-  const points = (key: 'income' | 'expenses') =>
-    monthly
-      .map(
-        (row, index) =>
-          `${monthly.length === 1 ? 380 : (index * 760) / (monthly.length - 1)},${198 - (maximum === 0n ? 0 : Number((cents(row[key]) * 17400n) / maximum) / 100)}`,
-      )
-      .join(' ');
-  return (
-    <div className="chart-wrap">
-      <div className="chart-legend">
-        <span>
-          <i className="blue" />
-          Income
-        </span>
-        <span>
-          <i className="purple" />
-          Spending
-        </span>
-      </div>
-      {maximum === 0n ? (
-        <EmptyState>No cash flow recorded in these months.</EmptyState>
-      ) : (
-        <svg
-          className="line-chart"
-          viewBox="0 0 760 230"
-          preserveAspectRatio="none"
-          role="img"
-          aria-label="Monthly income and spending over the last six months"
-        >
-          <title>
-            {monthly
-              .map(
-                (row) => `${row.month}: income ${kes(row.income)}, spending ${kes(row.expenses)}`,
-              )
-              .join('; ')}
-          </title>
-          <g className="grid-lines">
-            <path d="M0 24H760M0 82H760M0 140H760M0 198H760" />
-          </g>
-          <polyline className="income-line" points={points('income')} />
-          <polyline className="spend-line" points={points('expenses')} />
-        </svg>
-      )}
-      <div className="chart-labels">
-        {monthly.map((row) => (
-          <span key={row.month}>
-            {dateLabel(`${row.month.slice(0, 7)}-01`, { month: 'short' })}
-          </span>
-        ))}
-      </div>
     </div>
   );
 }
@@ -183,26 +120,33 @@ export function Dashboard({
         <ErrorState error={report.error} retry={() => void report.refetch()} />
       ) : (
         <div className="metrics">
-          {[
-            ['Net movement', report.data.net, 'Income less spending'],
-            [
-              period === 'month' ? 'Monthly income' : 'Total income',
-              report.data.income,
-              period === 'month' ? 'This month' : 'All time',
-            ],
-            [
-              period === 'month' ? 'Monthly spending' : 'Total spending',
-              report.data.expenses,
-              `${percent(report.data.expenses, report.data.income)}% of income`,
-            ],
-            ['Savings goals', report.data.position.goalsSaved, 'Total allocated to goals'],
-          ].map(([label, value, detail]) => (
-            <Card className="metric" key={label}>
-              <span>{label}</span>
-              <strong>{kes(value!)}</strong>
-              <small className="neutral">{detail}</small>
-            </Card>
-          ))}
+          <KpiCard
+            label="Net movement"
+            value={money(report.data.net)}
+            detail="Income less spending"
+            icon="chart"
+            tone={report.data.net.startsWith('-') ? 'red' : 'green'}
+          />
+          <KpiCard
+            label={period === 'month' ? 'Monthly income' : 'Total income'}
+            value={money(report.data.income)}
+            detail={period === 'month' ? 'This month' : 'All time'}
+            icon="wallet"
+          />
+          <KpiCard
+            label={period === 'month' ? 'Monthly spending' : 'Total spending'}
+            value={money(report.data.expenses)}
+            detail={`${percent(report.data.expenses, report.data.income)}% of income`}
+            icon="swap"
+            tone="amber"
+          />
+          <KpiCard
+            label="Savings goals"
+            value={money(report.data.position.goalsSaved)}
+            detail="Total allocated to goals"
+            icon="target"
+            tone="purple"
+          />
         </div>
       )}
       {upcoming.isPending ? (
@@ -210,7 +154,7 @@ export function Dashboard({
       ) : upcoming.isError ? (
         <ErrorState error={upcoming.error} retry={() => void upcoming.refetch()} />
       ) : (
-        <div className="notice">
+        <div className={`notice ${nextBill?.status === 'overdue' ? 'danger' : ''}`}>
           <div>
             <span className="notice-icon">
               <Icon name="calendar" size={17} />
@@ -225,7 +169,7 @@ export function Dashboard({
               </strong>
               <small>
                 {nextBill
-                  ? `${nextBill.name} · ${dateLabel(nextBill.dueDate, { day: 'numeric', month: 'short' })} · ${kes(nextBill.amount)}`
+                  ? `${nextBill.name} · ${relativeDue(nextBill.dueDate, today)} (${formatDate(nextBill.dueDate)}) · ${money(nextBill.amount)}`
                   : 'No unpaid bills to review.'}
               </small>
             </p>
@@ -248,8 +192,14 @@ export function Dashboard({
             <Skeleton />
           ) : report.isError ? (
             <ErrorState error={report.error} retry={() => void report.refetch()} />
+          ) : report.data.monthly.every((m) => !cents(m.income) && !cents(m.expenses)) ? (
+            <EmptyState icon="chart">No cash flow recorded in these months.</EmptyState>
           ) : (
-            <CashFlow monthly={report.data.monthly} />
+            <>
+              <BarChart data={report.data.monthly} format={money} />
+              {report.data.monthly.filter((m) => cents(m.income) || cents(m.expenses)).length <
+                2 && <p className="sub">Trends appear once you have two months of records.</p>}
+            </>
           )}
         </Card>
         <Card className="budget-card">
@@ -265,29 +215,28 @@ export function Dashboard({
               <div className="budget-total">
                 <div>
                   <span>Spent</span>
-                  <strong>{kes(budget.data.totals.spent)}</strong>
+                  <strong>{money(budget.data.totals.spent)}</strong>
                 </div>
                 <div className="align-right">
                   <span>Budget</span>
-                  <strong>{kes(budget.data.totals.allocated)}</strong>
+                  <strong>{money(budget.data.totals.allocated)}</strong>
                 </div>
               </div>
               <ProgressBar
                 value={percent(budget.data.totals.spent, budget.data.totals.allocated)}
+                tone={budgetTone(percent(budget.data.totals.spent, budget.data.totals.allocated))}
                 label="Total monthly budget used"
               />
-              {budget.data.items.slice(0, 3).map((item, index) => (
+              {budget.data.items.slice(0, 3).map((item) => (
                 <div className="budget-row" key={item.id}>
-                  <span className={`category-icon ${['food', 'home', 'transport'][index]}`}>
-                    {item.categoryName[0]}
-                  </span>
+                  <CategoryTile name={item.categoryName} />
                   <div>
                     <b>{item.categoryName}</b>
                     <small>
-                      {kes(item.spent)} of {kes(item.allocated)}
+                      {money(item.spent)} of {money(item.allocated)}
                     </small>
                   </div>
-                  <strong>{item.percentUsed}%</strong>
+                  <strong className={item.over ? 'negative' : ''}>{item.percentUsed}%</strong>
                 </div>
               ))}
             </>
@@ -310,16 +259,15 @@ export function Dashboard({
             <div className="transaction-list">
               {recent.data.items.map((item) => (
                 <div className="transaction" key={item.id}>
-                  <span className="merchant-mark">{item.description[0]?.toUpperCase()}</span>
+                  <CategoryTile name={item.categoryName} />
                   <div>
                     <b>{item.description}</b>
                     <small>
-                      {item.categoryName} ·{' '}
-                      {dateLabel(item.date, { day: 'numeric', month: 'short' })}
+                      {item.categoryName} · {formatDate(item.date)}
                     </small>
                   </div>
                   <strong className={item.type === 'income' ? 'positive' : ''}>
-                    {item.type === 'income' ? '+' : '−'} {kes(item.amount)}
+                    {item.type === 'income' ? '+' : '−'} {money(item.amount)}
                   </strong>
                 </div>
               ))}
@@ -345,7 +293,7 @@ export function Dashboard({
                 <div
                   className="goal-ring"
                   style={{
-                    background: `conic-gradient(var(--navy) 0 ${Math.min(100, Math.max(0, Number(goal.percentSaved)))}%, var(--line) 0 100%)`,
+                    background: `conic-gradient(var(--purple) 0 ${Math.min(100, Math.max(0, Number(goal.percentSaved)))}%, var(--bar) 0 100%)`,
                   }}
                   role="img"
                   aria-label={`${goal.percentSaved}% saved`}
@@ -354,8 +302,8 @@ export function Dashboard({
                 </div>
                 <div>
                   <span>{goal.name}</span>
-                  <strong>{kes(goal.saved)}</strong>
-                  <small>of {kes(goal.target)}</small>
+                  <strong>{money(goal.saved)}</strong>
+                  <small>of {money(goal.target)}</small>
                 </div>
               </div>
               <div className="goal-footer">
@@ -364,7 +312,7 @@ export function Dashboard({
                     ? `Target: ${dateLabel(goal.targetDate, { month: 'long', year: 'numeric' })}`
                     : 'No target date'}
                 </span>
-                <strong>{kes(goal.remaining)} to go</strong>
+                <strong>{money(goal.remaining)} to go</strong>
               </div>
             </>
           )}

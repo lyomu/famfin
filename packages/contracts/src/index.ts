@@ -61,4 +61,42 @@ export interface AdminOverview {
   testCollections: string;
   liveCollections: null;
   subscriptionStates: { status: string; count: number }[];
+  pendingEmails: number;
+  oldestPendingEmailAt: string | null;
+  /** New records in the last 7 days. */
+  newUsers: number;
+  newHouseholds: number;
+  /** Running totals at the end of each of the last 7 Nairobi days, oldest first. */
+  usersTrend: number[];
+  householdsTrend: number[];
+  /** Verified subscription payments per Nairobi day for the last 30 days, oldest first (KES). */
+  collectionsDaily: { date: string; amount: string }[];
+  /** Verified payments in the last 30 days and the 30 days before that (KES). */
+  collections30: string;
+  collectionsPrevious30: string;
+  /** Percent of completed payment attempts in the last 30 days that succeeded; null if none. */
+  collectionRate: number | null;
+}
+export type DisplayCurrency = 'KES' | 'USD';
+export interface PlatformSettingsView {
+  currency: DisplayCurrency;
+  updatedAt: string;
+  updatedBy: string | null;
+}
+export type AdminActivityKind = 'signin' | 'security' | 'household' | 'support' | 'finance';
+export interface AdminActivityEvent {
+  id: string;
+  title: string;
+  kind: AdminActivityKind;
+  outcome: 'success' | 'failure' | 'denied';
+  occurredAt: string;
+  /** True when a platform operator performed the action on this account. */
+  byOperator: boolean;
+  detail: string | null;
+}
+export interface AdminActivityPage {
+  items: AdminActivityEvent[];
+  page: number;
+  limit: number;
+  total: number;
 }

@@ -10,6 +10,7 @@ import {
   initiateTransfer,
   invite,
   invitations,
+  memberAvatar,
   members,
   patchMember,
   pendingTransfer,
@@ -20,17 +21,22 @@ import {
 import type { Member, Invitation } from '../api/households';
 import { errorText, fieldErrorsOf } from '../api/client';
 import {
+  Avatar,
+  IconButton,
   PageHeader,
+  PasswordInput,
   Card,
   ConfirmDialog,
   EmptyState,
   ErrorState,
   FormField,
-  kes,
+  money,
   Modal,
   Pill,
   Skeleton,
 } from '../components/ui';
+import { Link } from 'react-router-dom';
+import { currencyCode, formatDate } from '../format';
 import { canManage } from './finance-shared';
 type Props = {
   hid: string;
@@ -40,6 +46,59 @@ type Props = {
   userEmail: string;
   refreshUser: () => void;
 };
+const ROLE_HELP: Record<string, string> = {
+  owner: 'Full control, including billing, members and closing the household.',
+  administrator: 'Manages members, budgets, goals, loans and bills.',
+  contributor: 'Adds transactions and edits their own.',
+  viewer: 'Can see household records but not change them.',
+};
+const roleTone: Record<string, string> = {
+  owner: 'purple',
+  administrator: '',
+  contributor: 'green',
+  viewer: 'grey',
+};
+const RELATIONSHIPS = [
+  'Self',
+  'Spouse',
+  'Partner',
+  'Child',
+  'Parent',
+  'Sibling',
+  'Relative',
+  'Other',
+];
+
+/** A value typed before this list existed stays selectable until someone changes it. */
+function RelationshipSelect({
+  id,
+  describedBy,
+  invalid,
+  value,
+  onChange,
+}: {
+  id: string;
+  describedBy?: string;
+  invalid: boolean;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <select
+      id={id}
+      aria-describedby={describedBy}
+      aria-invalid={invalid}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+    >
+      <option value="">Not set</option>
+      {value && !RELATIONSHIPS.includes(value) && <option value={value}>{value}</option>}
+      {RELATIONSHIPS.map((r) => (
+        <option key={r}>{r}</option>
+      ))}
+    </select>
+  );
+}
 export function HouseholdPage({ hid, role, notify, userId, userEmail, refreshUser }: Props) {
   const qc = useQueryClient(),
     [inviting, setInviting] = useState(false),
@@ -115,6 +174,20 @@ export function HouseholdPage({ hid, role, notify, userId, userEmail, refreshUse
       setPending(false);
     }
   }
+  // Inviting the same address again replaces the old link.
+  async function resendInvite(i: Invitation) {
+    try {
+      await invite({
+        email: i.email,
+        role: i.role as 'administrator' | 'contributor' | 'viewer',
+        ...(i.relationship ? { relationship: i.relationship } : {}),
+      });
+      void qc.invalidateQueries({ queryKey: ['invitations', hid] });
+      notify('Invitation sent again');
+    } catch (e) {
+      notify(errorText(e));
+    }
+  }
   return (
     <>
       <PageHeader title="Household" description="Members and shared financial responsibilities.">
@@ -150,43 +223,10 @@ export function HouseholdPage({ hid, role, notify, userId, userEmail, refreshUse
           </div>
         </Card>
       )}
-      {role === 'owner' && (
-        <Card>
-          <h2>Ownership &amp; closure</h2>
-          {transfer.data ? (
-            <div className="settingsrow">
-              <div>
-                <strong>Transfer pending</strong>
-                <div className="sub">Offered to {transfer.data.toName}</div>
-              </div>
-              <button
-                className="btn danger small"
-                disabled={pending}
-                onClick={() => void cancelPendingTransfer()}
-              >
-                Cancel transfer
-              </button>
-            </div>
-          ) : (
-            <p>
-              <button className="btn secondary" onClick={() => setTransferring(true)}>
-                Transfer ownership
-              </button>
-            </p>
-          )}
-          <p className="sub">
-            Closing restricts all access to this household immediately. Export any records you need
-            first from Reports.
-          </p>
-          <button className="btn danger" onClick={() => setClosing(true)}>
-            Close household
-          </button>
-        </Card>
-      )}
       <Card>
         <div className="cardhead">
           <h2>Household members</h2>
-          {home.data && <Pill>{home.data.name}</Pill>}
+          {home.data && <span className="sub">{home.data.name}</span>}
         </div>
         {people.isPending ? (
           <Skeleton />
@@ -196,7 +236,7 @@ export function HouseholdPage({ hid, role, notify, userId, userEmail, refreshUse
           <EmptyState>No members yet.</EmptyState>
         ) : (
           <div className="tablewrap">
-            <table className="table">
+            <table className="table stacked">
               <thead>
                 <tr>
                   <th>Member</th>
@@ -210,25 +250,47 @@ export function HouseholdPage({ hid, role, notify, userId, userEmail, refreshUse
               <tbody>
                 {people.data.map((m) => (
                   <tr key={m.id}>
-                    <td>
-                      <strong>{m.name}</strong>
-                      {m.email && <div className="sub">{m.email}</div>}
+                    <td data-label="Member">
+                      <span className="person">
+                        <Avatar
+                          name={m.name}
+                          photo={
+                            m.avatarUpdatedAt
+                              ? {
+                                  key: [hid, m.id, m.avatarUpdatedAt],
+                                  load: () => memberAvatar(m.id),
+                                }
+                              : null
+                          }
+                        />
+                        <span>
+                          <strong>{m.name}</strong>
+                          {m.email && <small>{m.email}</small>}
+                        </span>
+                      </span>
                     </td>
-                    <td>{m.relationship ?? '—'}</td>
-                    <td>{m.role}</td>
-                    <td>{kes(m.monthlyContribution)}</td>
-                    <td>{m.joinedAt.slice(0, 10)}</td>
-                    <td>
-                      {canManage(role) && m.role !== 'owner' && (
-                        <>
-                          <button className="btn secondary small" onClick={() => setEditing(m)}>
-                            Edit
-                          </button>{' '}
-                          <button className="btn danger small" onClick={() => setRemoving(m)}>
-                            Remove
-                          </button>
-                        </>
-                      )}
+                    <td data-label="Relationship">{m.relationship ?? '—'}</td>
+                    <td data-label="Role">
+                      <span title={ROLE_HELP[m.role]}>
+                        <Pill tone={roleTone[m.role]}>{m.role}</Pill>
+                      </span>
+                    </td>
+                    <td data-label="Monthly contribution">{money(m.monthlyContribution)}</td>
+                    <td data-label="Joined">{formatDate(m.joinedAt)}</td>
+                    <td data-label="Action">
+                      <div className="actions">
+                        {canManage(role) && m.role !== 'owner' && (
+                          <>
+                            <IconButton label="Edit" icon="edit" onClick={() => setEditing(m)} />
+                            <IconButton
+                              label="Remove"
+                              icon="trash"
+                              danger
+                              onClick={() => setRemoving(m)}
+                            />
+                          </>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}
@@ -236,6 +298,15 @@ export function HouseholdPage({ hid, role, notify, userId, userEmail, refreshUse
             </table>
           </div>
         )}
+        <details>
+          <summary>What each role can do</summary>
+          {Object.entries(ROLE_HELP).map(([name, help]) => (
+            <div className="settingsrow" key={name}>
+              <Pill tone={roleTone[name]}>{name}</Pill>
+              <span className="sub">{help}</span>
+            </div>
+          ))}
+        </details>
       </Card>
       {canManage(role) && (
         <Card>
@@ -252,15 +323,56 @@ export function HouseholdPage({ hid, role, notify, userId, userEmail, refreshUse
                 <div>
                   <strong>{i.email}</strong>
                   <div className="sub">
-                    {i.role} · expires {i.expiresAt.slice(0, 10)}
+                    {i.role} · expires {formatDate(i.expiresAt)}
                   </div>
                 </div>
-                <button className="btn danger small" onClick={() => setRevoking(i)}>
-                  Revoke
-                </button>
+                <span className="actions">
+                  <button className="btn secondary small" onClick={() => void resendInvite(i)}>
+                    Resend
+                  </button>
+                  <button className="btn danger-outline small" onClick={() => setRevoking(i)}>
+                    Revoke
+                  </button>
+                </span>
               </div>
             ))
           )}
+        </Card>
+      )}
+      {role === 'owner' && (
+        <Card className="danger-zone">
+          {transfer.data ? (
+            <div className="settingsrow">
+              <div>
+                <strong>Transfer pending</strong>
+                <div className="sub">Offered to {transfer.data.toName}</div>
+              </div>
+              <button
+                className="btn danger-outline small"
+                disabled={pending}
+                onClick={() => void cancelPendingTransfer()}
+              >
+                Cancel transfer
+              </button>
+            </div>
+          ) : null}
+          <details>
+            <summary>Danger zone</summary>
+            <p className="sub">
+              Closing restricts all access to this household immediately.{' '}
+              <Link to="/reports">Export your records in Reports</Link> first.
+            </p>
+            <div className="toolbarleft">
+              {!transfer.data && (
+                <button className="btn secondary" onClick={() => setTransferring(true)}>
+                  Transfer ownership
+                </button>
+              )}
+              <button className="btn danger-outline" onClick={() => setClosing(true)}>
+                Close household
+              </button>
+            </div>
+          </details>
         </Card>
       )}
       {inviting && (
@@ -390,13 +502,12 @@ function InviteForm({
           </FormField>
           <FormField label="Relationship (optional)" error={fields.relationship}>
             {(id, desc) => (
-              <input
+              <RelationshipSelect
                 id={id}
-                aria-describedby={desc}
-                aria-invalid={!!fields.relationship}
-                maxLength={60}
+                describedBy={desc}
+                invalid={!!fields.relationship}
                 value={relationship}
-                onChange={(e) => setRelationship(e.target.value)}
+                onChange={setRelationship}
               />
             )}
           </FormField>
@@ -482,17 +593,19 @@ function MemberForm({
           </FormField>
           <FormField label="Relationship" error={fields.relationship}>
             {(id, desc) => (
-              <input
+              <RelationshipSelect
                 id={id}
-                aria-describedby={desc}
-                aria-invalid={!!fields.relationship}
-                maxLength={60}
+                describedBy={desc}
+                invalid={!!fields.relationship}
                 value={relationship}
-                onChange={(e) => setRelationship(e.target.value)}
+                onChange={setRelationship}
               />
             )}
           </FormField>
-          <FormField label="Monthly contribution (KES)" error={fields.monthlyContribution}>
+          <FormField
+            label={`Monthly contribution (${currencyCode()})`}
+            error={fields.monthlyContribution}
+          >
             {(id, desc) => (
               <input
                 id={id}
@@ -649,11 +762,10 @@ function TransferForm({
           </FormField>
           <FormField label="Current password" error={fields.password}>
             {(id, desc) => (
-              <input
+              <PasswordInput
                 id={id}
                 aria-describedby={desc}
                 aria-invalid={!!fields.password}
-                type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
@@ -720,11 +832,10 @@ function CloseForm({
         <div className="formgrid">
           <FormField label="Current password" error={fields.password}>
             {(id, desc) => (
-              <input
+              <PasswordInput
                 id={id}
                 aria-describedby={desc}
                 aria-invalid={!!fields.password}
-                type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required

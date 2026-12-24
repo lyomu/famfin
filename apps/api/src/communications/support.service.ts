@@ -60,7 +60,14 @@ export class SupportService {
           skip: (page - 1) * limit,
           take: limit,
           orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-          select: { id: true, subject: true, status: true, createdAt: true, updatedAt: true },
+          select: {
+            id: true,
+            subject: true,
+            category: true,
+            status: true,
+            createdAt: true,
+            updatedAt: true,
+          },
         }),
         tx.supportTicket.count({ where }),
       ]);
@@ -103,6 +110,7 @@ export class SupportService {
       return {
         id,
         subject: ticket.subject,
+        category: ticket.category,
         status: ticket.status,
         messages: { items, total, page, limit },
       };
@@ -112,7 +120,12 @@ export class SupportService {
     await this.throttle(userId);
     return this.prisma.db.$transaction(async (tx) => {
       const ticket = await tx.supportTicket.create({
-        data: { userId, subject: dto.subject, updatedAt: this.clock.now() },
+        data: {
+          userId,
+          subject: dto.subject,
+          category: dto.category ?? null,
+          updatedAt: this.clock.now(),
+        },
       });
       const message = await tx.supportMessage.create({
         data: {

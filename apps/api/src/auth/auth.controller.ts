@@ -157,6 +157,13 @@ export class AuthController {
     return { challengeId, purpose: 'password_reset' };
   }
 
+  @Post('password/verify-code')
+  @HttpCode(204)
+  @ApiOperation({ summary: 'Check a reset code without using it up (wrong guesses count)' })
+  async verifyResetCode(@Body() dto: VerifyOtpDto): Promise<void> {
+    await this.auth.verifyResetCode(dto);
+  }
+
   @Post('password/reset')
   @HttpCode(204)
   @ApiOperation({ summary: 'Reset password with a code; revokes all sessions' })

@@ -107,11 +107,12 @@ export const fieldErrorsOf = (error: unknown): Record<string, string> =>
     ? Object.fromEntries((error.detail.fieldErrors ?? []).map((f) => [f.field, f.message]))
     : {};
 export const errorText = (error: unknown) =>
-  error instanceof ApiError
-    ? `${error.message}${error.detail.requestId ? ` (request ${error.detail.requestId})` : ''}`
-    : error instanceof Error
-      ? error.message
-      : 'Request failed.';
+  error instanceof Error ? error.message : 'Request failed.';
+/** Support details, offered behind "Copy error details" rather than shown in the message. */
+export const errorDetails = (error: unknown) =>
+  error instanceof ApiError && error.detail.requestId
+    ? `${error.detail.code} (request ${error.detail.requestId})`
+    : '';
 export async function logout() {
   await fetch('/api/v1/auth/logout', {
     method: 'POST',
